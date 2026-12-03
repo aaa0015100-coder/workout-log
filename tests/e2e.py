@@ -1,0 +1,341 @@
+#!/usr/bin/env python3
+"""瀏覽器測試（Playwright）。只印失敗摘要。
+用法：python3 tests/e2e.py [--full] [--shots 目錄]
+  預設快速模式：390 淺色／深色＋1280，各分頁開啟檢查溢出；記錄訓練完整操作一次（390）。
+  --full：v1.0 用，寬度 320／390／768／1280 × 深淺色。
+"""
+import argparse, datetime, functools, http.server, json, os, socketserver, sys, tempfile, threading
+
+from playwright.sync_api import sync_playwright
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+KEY = "workout-log-data"
+fails = []
+
+
+def ok(cond, msg):
+    if not cond:
+        fails.append(msg)
+
+
+class Quiet(http.server.SimpleHTTPRequestHandler):
+    def log_message(self, *a):
+        pass
+
+
+def serve():
+    h = functools.partial(Quiet, directory=ROOT)
+    httpd = socketserver.TCPServer(("127.0.0.1", 0), h)
+    threading.Thread(target=httpd.serve_forever, daemon=True).start()
+    return httpd, f"http://127.0.0.1:{httpd.server_address[1]}/index.html"
+
+
+CHECK_JS = """() => ({ sw: document.documentElement.scrollWidth, w: innerWidth,
+  bad: (document.body.innerText.match(/undefined|NaN|\\[object Object\\]|\\bnull\\b/) || [""])[0] })"""
+
+
+def check(page, where):
+    r = page.evaluate(CHECK_JS)
+    ok(r["sw"] <= r["w"], f"{where}：橫向溢出 scrollWidth={r['sw']} > {r['w']}")
+    ok(not r["bad"], f"{where}：畫面出現 {r['bad']}")
+
+
+def watch(page, errs, reqs, base):
+    page.on("pageerror", lambda e: errs.append(f"pageerror: {e}"))
+    page.on("console", lambda m: errs.append(f"console.{m.type}: {m.text}") if m.type == "error" else None)
+    page.on("request", lambda r: reqs.append(r.url) if not (r.url.startswith(base) or r.url.startswith("data:") or r.url.startswith("blob:")) else None)
+    page.on("dialog", lambda d: d.accept())
+
+
+def seed(n, active=True):
+    today = datetime.date.today()
+    lib = [("b-bench", "wr"), ("b-squat", "wr"), ("b-pullup", "bw"), ("b-plank", "time"), ("b-treadmill", "dist"), ("b-lat-raise", "wr"), ("c-long", "wr")]
+    ws = []
+    for i in range(n):
+        d = today - datetime.timedelta(days=i * 2 + 1)
+        ents = []
+        for k in range(3 + i % 4):
+            ex, t = lib[(i + k) % len(lib)]
+            sets = []
+            for j in range(3 + (i + k) % 3):
+                if t == "time":
+                    sets.append({"t": 45 + j * 15})
+                elif t == "dist":
+                    sets.append({"d": 3.5, "t": 1500})
+                elif t == "bw":
+                    sets.append({"w": -20 if i % 2 else 10, "r": 8 - j})
+                else:
+                    sets.append({"w": 60 + j * 2.5 + i, "r": 8 - j, "kind": "w" if j == 0 else "n", "done": True})
+            ents.append({"exId": ex, "assist": t == "bw" and i % 2 == 1, "memo": "握距加寬 <b>x</b>" if k == 0 and i % 3 == 0 else "", "sets": sets})
+        ws.append({"id": f"w{i}", "date": d.isoformat(), "start": 1700000000000 + i, "end": 1700000000000 + i + 3600000, "memo": "睡不好" if i % 5 == 0 else "", "created": 1700000000000 + i, "updated": 1700000000000 + i, "entries": ents})
+    if active:
+        ws.append({"id": "wa", "date": today.isoformat(), "start": 1800000000000, "created": 1800000000000, "updated": 1800000000000,
+                   "entries": [{"exId": "b-bench", "sets": [{"w": 70, "r": 8, "done": True}, {}, {}]}, {"exId": "b-pullup", "assist": True, "sets": [{}, {}]}, {"exId": "b-plank", "sets": [{}]}, {"exId": "b-treadmill", "sets": [{}]}]})
+    exs = [{"id": "c-long", "name": "超長名稱的自訂動作測試 Super Long Custom Exercise Name For Overflow", "en": "Long", "part": "back", "type": "wr", "created": 1, "updated": 1},
+           {"id": "c-hid", "name": "隱藏的動作", "part": "core", "type": "wr", "hidden": True, "created": 1, "updated": 1}]
+    return {"schema": 1, "exercises": exs, "workouts": ws, "active": "wa" if active else None, "settings": {"unit": "kg", "step": 2.5, "lastBackup": 0}}
+
+
+def data_of(page):
+    return page.evaluate(f"() => JSON.parse(localStorage.getItem('{KEY}') || 'null')")
+
+
+def wait_text(page, t):
+    try:
+        page.wait_for_selector(f"text={t}", timeout=3000)
+        return True
+    except Exception:
+        return False
+
+
+def go_tab(page, t):
+    page.click(f"[data-act=tab][data-v={t}]")
+
+
+def overview(browser, url, base, W, scheme, shots, tag):
+    ctx = browser.new_context(viewport={"width": W, "height": 860}, color_scheme=scheme)
+    page = ctx.new_page()
+    errs, reqs = [], []
+    watch(page, errs, reqs, base)
+    page.goto(url)
+    page.evaluate(f"d => localStorage.setItem('{KEY}', JSON.stringify(d))", seed(30))
+    page.reload()
+    where = f"{W}px {scheme}"
+    check(page, f"{where} 訓練（進行中）")
+    if shots:
+        page.screenshot(path=os.path.join(shots, f"{tag}-train.png"), full_page=False)
+    page.click("[data-act=set-more] >> nth=1")
+    page.click("[data-act=e-menu] >> nth=0")
+    check(page, f"{where} 訓練（展開組與選單）")
+    page.click("[data-act=pick]")
+    check(page, f"{where} 加入動作")
+    page.click("[data-act=pick-close]")
+    for t, name in [("history", "歷史"), ("ex", "動作"), ("settings", "設定")]:
+        go_tab(page, t)
+        check(page, f"{where} {name}")
+        if shots and t == "history":
+            page.screenshot(path=os.path.join(shots, f"{tag}-history.png"), full_page=False)
+    go_tab(page, "history")
+    page.click("[data-act=open-w] >> nth=1")
+    check(page, f"{where} 歷史訓練")
+    go_tab(page, "ex")
+    page.click("[data-act=edit-ex][data-id=c-long]")
+    check(page, f"{where} 動作表單")
+    page.click("[data-act=ex-cancel]")
+    ok(not errs, f"{where} console：" + "; ".join(errs[:3]))
+    ok(not reqs, f"{where} 外部請求：" + ", ".join(reqs[:3]))
+    ctx.close()
+
+
+def flow(browser, url, base, tmp, shots):
+    ctx = browser.new_context(viewport={"width": 390, "height": 860}, accept_downloads=True)
+    page = ctx.new_page()
+    errs, reqs = [], []
+    watch(page, errs, reqs, base)
+    page.goto(url)
+    ok(page.is_visible("text=還沒有訓練紀錄"), "空狀態引導")
+    check(page, "空狀態")
+    # 開始訓練 → 自動進入加入動作
+    page.click("[data-act=start]")
+    ok(page.is_visible("#pick-q"), "開始後應進入加入動作")
+    page.fill("#pick-q", "臥推")
+    ok(page.locator("[data-act=pick-ex]").count() >= 3, "搜尋臥推應有多個結果")
+    page.click("[data-act=pick-ex][data-id=b-bench]")
+    ok(page.is_visible("text=第一次記錄這個動作"), "第一次的提示")
+    page.fill("[data-sf=w] >> nth=0", "60")
+    page.fill("[data-sf=r] >> nth=0", "8")
+    page.locator("[data-sf=r] >> nth=0").blur()
+    page.click("[data-act=add-set]")
+    ok(page.input_value("[data-sf=w] >> nth=1") == "60" and page.input_value("[data-sf=r] >> nth=1") == "8", "＋一組 複製上一組")
+    page.click("[data-act=w-step][data-dir='1'] >> nth=1")
+    ok(page.input_value("[data-sf=w] >> nth=1") == "62.5", "＋ 加 2.5 kg")
+    page.click("[data-act=set-done] >> nth=0")
+    ok(page.get_attribute("[data-act=set-done] >> nth=0", "aria-pressed") == "true", "勾選完成")
+    # 錯誤輸入不改資料
+    page.fill("[data-sf=r] >> nth=1", "abc")
+    page.locator("[data-sf=r] >> nth=1").blur()
+    ok(page.input_value("[data-sf=r] >> nth=1") == "8", "錯誤數字還原")
+    # 重新整理後資料還在
+    page.reload()
+    d = data_of(page)
+    sets = d["workouts"][0]["entries"][0]["sets"]
+    ok(len(sets) == 2 and sets[0]["w"] == 60 and sets[1]["w"] == 62.5 and sets[0]["done"], f"重新整理後資料：{sets}")
+    ok(page.is_visible("text=進行中"), "重新整理後仍是進行中")
+    # 加入自訂動作（從選單建立）
+    page.click("[data-act=pick]")
+    page.fill("#pick-q", "我的划船")
+    page.click("[data-act=new-ex-pick]")
+    ok(page.input_value("#x-name") == "我的划船", "新增動作帶入搜尋字")
+    page.click("[data-act=ex-save]")
+    ok(page.locator(".entry").count() == 2, "自訂動作加入訓練")
+    # 同名動作擋下
+    page.click("[data-act=pick]")
+    page.fill("#pick-q", "槓鈴臥推")
+    page.click("[data-act=new-ex-pick]")
+    page.click("[data-act=ex-save]")
+    ok(page.is_visible("text=已經有「槓鈴臥推」"), "同名動作要擋下")
+    page.click("[data-act=ex-cancel]")
+    page.click("[data-act=pick-close]")
+    # 刪除動作 → 復原
+    page.click("[data-act=e-menu] >> nth=1")
+    page.click("[data-act=e-del]")
+    ok(page.locator(".entry").count() == 1, "刪除動作")
+    page.click("#toast [data-act=undo]")
+    ok(page.locator(".entry").count() == 2, "復原刪除的動作")
+    # 刪除一組 → 復原
+    page.click("[data-act=set-more] >> nth=1")
+    page.click("[data-act=del-set]")
+    ok(page.locator(".entry >> nth=0").locator(".srow").count() == 1, "刪除一組")
+    page.click("#toast [data-act=undo]")
+    ok(page.locator(".entry >> nth=0").locator(".srow").count() == 2, "復原刪除的組")
+    if shots:
+        page.screenshot(path=os.path.join(shots, "flow-workout.png"), full_page=True)
+    # 完成訓練：空的自訂動作被清掉
+    page.click("[data-act=finish]")
+    d = data_of(page)
+    ok(d["active"] is None and len(d["workouts"]) == 1 and len(d["workouts"][0]["entries"]) == 1, f"完成後清掉空動作：{d['workouts'][0]['entries'] if d['workouts'] else d}")
+    ok(page.is_visible("text=最近訓練"), "完成後回到開始畫面")
+    # 第二次訓練：帶入上次
+    page.click("[data-act=start]")
+    page.click("[data-act=pick-ex][data-id=b-bench]")
+    ok(page.is_visible("text=60×8、62.5×8"), "上次紀錄文字")
+    ok(page.locator(".entry .srow").count() == 2, "帶入上次組數")
+    ok(page.get_attribute("[data-sf=w] >> nth=1", "placeholder") == "62.5", "placeholder 帶上次重量")
+    page.click("[data-act=set-done] >> nth=1")
+    ok(page.input_value("[data-sf=w] >> nth=1") == "62.5" and page.input_value("[data-sf=r] >> nth=1") == "8", "空白時勾完成採用上次數字")
+    page.click("[data-act=finish]")
+    d = data_of(page)
+    ok(len(d["workouts"]) == 2 and len(d["workouts"][1]["entries"][0]["sets"]) == 1, "第二次只存有資料的組")
+    # 歷史：開啟、改日期、刪除→復原
+    go_tab(page, "history")
+    ok(page.locator(".hcard").count() == 2, "歷史有 2 筆")
+    page.fill("#h-q", "深蹲")
+    ok(page.is_visible("text=沒有符合條件的訓練"), "搜尋沒結果")
+    page.click("[data-act=h-clear]")
+    page.click("[data-act=open-w] >> nth=1")
+    page.click("text=日期與備註")
+    y = (datetime.date.today() - datetime.timedelta(days=3)).isoformat()
+    page.fill("#w-date", y)
+    page.locator("#w-date").dispatch_event("change")
+    d = data_of(page)
+    ok(any(w["date"] == y for w in d["workouts"]), "改日期")
+    page.click("text=日期與備註")
+    page.click("[data-act=w-del]")
+    ok(len(data_of(page)["workouts"]) == 1, "刪除訓練")
+    page.click("#toast [data-act=undo]")
+    ok(len(data_of(page)["workouts"]) == 2, "復原刪除的訓練")
+    # 單位 lb
+    go_tab(page, "settings")
+    page.click("label:has(input[data-set=unit][value=lb])")
+    go_tab(page, "history")
+    ok(page.locator(".hcard >> nth=0").inner_text().find("lb") >= 0, "改 lb 後訓練量用 lb")
+    go_tab(page, "settings")
+    page.click("label:has(input[data-set=unit][value=kg])")
+    # 匯出 → 清空 → 匯入（取代）
+    before = data_of(page)
+    with page.expect_download() as dl:
+        page.click("[data-act=export]")
+    path = os.path.join(tmp, "backup.json")
+    dl.value.save_as(path)
+    exp = json.load(open(path))
+    ok(exp.get("app") == "workout-log" and len(exp["workouts"]) == 2, "匯出內容")
+    ok(page.is_visible("text=上次備份：今天"), "上次備份更新")
+    page.evaluate(f"() => localStorage.removeItem('{KEY}')")
+    page.reload()
+    go_tab(page, "settings")
+    page.set_input_files("input[data-file=import]", path)
+    ok(wait_text(page, "檔案內有 2 次訓練"), "匯入預覽")
+    page.click("[data-act=imp-replace]")
+    page.click("[data-act=imp-replace-ok]")
+    after = data_of(page)
+    ok(after and after["workouts"] == before["workouts"], "匯出→匯入後 workouts 相同")
+    ok(after and sorted(x["id"] for x in after["exercises"]) == sorted(x["id"] for x in before["exercises"]), "匯出→匯入後 exercises 相同")
+    # 匯入壞檔：報錯且資料不變
+    bad = os.path.join(tmp, "bad.json")
+    open(bad, "w").write("{oops")
+    page.set_input_files("input[data-file=import]", bad)
+    ok(wait_text(page, "現有資料沒有變動"), "壞檔報錯")
+    ok(data_of(page)["workouts"] == before["workouts"], "壞檔不動資料")
+    # 合併同一份：不新增
+    page.set_input_files("input[data-file=import]", path)
+    page.wait_for_selector("[data-act=imp-merge]", timeout=3000)
+    page.click("[data-act=imp-merge]")
+    ok(len(data_of(page)["workouts"]) == 2, "重複合併不新增")
+    # 補登過去日期：沒有開始時間
+    go_tab(page, "train")
+    page.click("text=補登其他日期")
+    past = (datetime.date.today() - datetime.timedelta(days=10)).isoformat()
+    page.fill("#new-date", past)
+    page.locator("#new-date").dispatch_event("change")
+    page.click("[data-act=start]")
+    page.click("[data-act=pick-ex][data-id=b-squat]")
+    page.fill("[data-sf=w] >> nth=0", "100")
+    page.fill("[data-sf=r] >> nth=0", "5")
+    page.locator("[data-sf=r] >> nth=0").blur()
+    page.click("[data-act=finish]")
+    w = [x for x in data_of(page)["workouts"] if x["date"] == past]
+    ok(len(w) == 1 and w[0]["start"] is None, "補登的訓練沒有開始時間")
+    # 空訓練完成 → 捨棄
+    page.click("[data-act=start]")
+    page.click("[data-act=pick-close]")
+    page.click("[data-act=finish]")
+    ok(page.is_visible("text=已捨棄"), "空訓練捨棄提示")
+    ok(len(data_of(page)["workouts"]) == 3, "空訓練不存")
+    check(page, "flow 結束")
+    ok(not errs, "flow console：" + "; ".join(errs[:3]))
+    ok(not reqs, "flow 外部請求：" + ", ".join(reqs[:3]))
+    ctx.close()
+
+
+def flow_storage_fail(browser, url, base):
+    """寫入失敗要提示，不可默默失敗。"""
+    ctx = browser.new_context(viewport={"width": 390, "height": 860})
+    page = ctx.new_page()
+    errs, reqs = [], []
+    watch(page, errs, reqs, base)
+    page.goto(url)
+    page.evaluate("() => { Storage.prototype.setItem = function(){ throw new Error('QuotaExceededError'); }; }")
+    page.click("[data-act=start]")
+    ok(page.is_visible("text=儲存失敗"), "寫入失敗要提示")
+    ok(not errs, "storage-fail console：" + "; ".join(errs[:3]))
+    ctx.close()
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--full", action="store_true")
+    ap.add_argument("--shots")
+    a = ap.parse_args()
+    if a.shots:
+        os.makedirs(a.shots, exist_ok=True)
+    httpd, url = serve()
+    base = url.rsplit("/", 1)[0]
+    with sync_playwright() as p, tempfile.TemporaryDirectory() as tmp:
+        b = p.chromium.launch()
+        try:
+            if a.full:
+                for W in [320, 390, 768, 1280]:
+                    for sc in ["light", "dark"]:
+                        overview(b, url, base, W, sc, a.shots, f"{W}-{sc}")
+            else:
+                overview(b, url, base, 390, "light", a.shots, "390-light")
+                overview(b, url, base, 390, "dark", a.shots, "390-dark")
+                overview(b, url, base, 1280, "light", a.shots, "1280-light")
+            flow(b, url, base, tmp, a.shots)
+            flow_storage_fail(b, url, base)
+        except Exception as e:
+            fails.append(f"例外：{type(e).__name__}: {str(e)[:400]}")
+        finally:
+            b.close()
+            httpd.shutdown()
+    if fails:
+        print(f"✗ e2e：{len(fails)} 項失敗")
+        for f in fails[:40]:
+            print("  - " + f)
+        sys.exit(1)
+    if os.environ.get("VERBOSE"):
+        print("✓ e2e 通過")
+
+
+if __name__ == "__main__":
+    main()
