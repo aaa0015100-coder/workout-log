@@ -163,6 +163,59 @@ function sample(){
   T.eq(run("weekStart('2026-12-06')"), "2026-11-30", "週日的週一");
   T.eq(run("weekStart('2026-11-30')"), "2026-11-30", "週一本身");
 }
+// v1.0：省空間的存法、兩個分頁、壞資料第二格、忘了按完成、補登、日期
+{
+  const ls = fakeStorage({ "workout-log-data": JSON.stringify(sample()) });
+  const { run, ctx } = load({ localStorage: ls });
+  run("S = store.load().data");
+  const mem = run("JSON.parse(JSON.stringify(S))");
+  T.ok(run("store.save(S)"), "v1.0 save");
+  const raw = ls.getItem("workout-log-data");
+  T.ok(!/"(rpe|t|d|w|r)":null|"kind":"n"|"done":false|"assist":false|"target":null/.test(raw), "存檔省略預設值");
+  T.eq(run("store.load().data"), mem, "省略預設值後讀回來完全相同");
+  const full = run("JSON.stringify(store.exportAll(S))");
+  T.ok(/"kind":"n"/.test(full), "匯出檔保留完整欄位");
+  // v0.5 存的完整格式也讀得回來
+  ls.setItem("workout-log-data", JSON.stringify(mem));
+  T.eq(run("store.load().data"), mem, "舊版完整格式讀得回來");
+  // 別的分頁改過
+  T.eq(run("store.changed()"), null, "沒人改過時 changed 是 null");
+  const other = JSON.parse(ls.getItem("workout-log-data")); other.workouts[0].memo = "另一個分頁";
+  ls.setItem("workout-log-data", JSON.stringify(other));
+  T.eq(run("store.changed().data.workouts[0].memo"), "另一個分頁", "別的分頁改過要讀到新的");
+  T.eq(run("store.changed()"), null, "讀過之後就不算改過");
+  ls.removeItem("workout-log-data");
+  T.eq(run("store.changed()"), null, "被清掉時保留記憶體裡的資料");
+}
+{
+  const ls = fakeStorage({ "workout-log-data": "{第一份", });
+  const { run } = load({ localStorage: ls });
+  run("store.load()"); run("store.load()");
+  ls.setItem("workout-log-data", "{第二份"); run("store.load()");
+  T.eq([ls.getItem("workout-log-data-bad"), ls.getItem("workout-log-data-bad2")], ["{第一份", "{第二份"], "兩份壞資料都留著");
+  T.eq(run("store.getBad()"), "{第二份", "下載的是最新那份");
+}
+{
+  const { run } = load();
+  const H = 3600000, t = Date.now() - 20 * H;
+  const mk = upd => `finishWorkout({ ...freshData(), active: "z", workouts: [normalizeWorkout({ id: "z", start: ${t}, created: ${t}, updated: ${upd}, entries: [{ exId: "b-bench", sets: [{ w: 60, r: 8 }] }] })] }, "z", ${t + 20 * H})`;
+  T.eq(run(`${mk(t + H)}.data.workouts[0].end`), t + H, "隔很久才按完成：結束時間用最後一次修改");
+  T.eq(run(`${mk(t + 19 * H)}.data.workouts[0].end`), t + 20 * H, "剛改過就按完成：結束時間是現在");
+  T.eq(run(`${mk(t)}.data.workouts[0].end`), t + 20 * H, "開始後沒修改過：結束時間是現在");
+  // 補登
+  const now = new Date(2026, 11, 22, 9, 0).getTime();
+  T.eq(run(`(() => { const w = newWorkoutFrom(freshData(), [{ exId: "b-bench", sets: 3 }], ${now}, "2026-12-13").data.workouts[0]; return [w.date, w.start, w.entries[0].sets.length]; })()`), ["2026-12-13", null, 3], "從範本補登");
+  T.eq(run(`newWorkoutFrom(freshData(), [], ${now}).data.workouts[0].start`), now, "今天的訓練有開始時間");
+  // 日期用本地的日曆天
+  const y = new Date(2026, 11, 21, 23, 50).getTime(), m = new Date(2026, 11, 22, 0, 10).getTime();
+  T.eq(run(`daysSince(${y}, ${m})`), 1, "昨晚備份，過了午夜就是 1 天前");
+  const iso = new Date(2026, 11, 22, 0, 30).toISOString();
+  T.eq(run(`validateImport(JSON.stringify({ workouts: [], exported: "${iso}" })).exported`), "2026-12-22", "匯出日期用本地時間");
+  T.eq(run(`validateImport(JSON.stringify({ workouts: [], exported: "亂寫" })).exported`), "", "匯出日期壞掉時不顯示");
+  T.eq(run("normalizeSet({ w: -600 }).w"), -600, "輔助重量上限和輸入框一致");
+  T.eq(run(`(() => { const s = new Set(); for(let i = 0; i < 5000; i++) s.add(sid()); return [s.size, [...s].every(x => x.length === 8)]; })()`), [5000, true], "短編號不重複、長度固定");
+}
+
 T.done();
 
 // ===== v0.2 =====

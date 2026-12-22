@@ -56,4 +56,15 @@ T.ok(/rel="apple-touch-icon" href="data:image\/png;base64,/.test(html), "apple-t
 T.ok(/\.seg input\{[^}]*width:1px;height:1px/.test(css), ".seg input 要 1px");
 T.ok(!/\(\?<[=!]/.test(js), "用了 lookbehind（iOS 舊版不支援）");
 
+// 7. 文字與底色的對比 ≥ 4.5（淺色、深色都算）
+const lum = h => { const c = [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255).map(x => x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4); return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]; };
+const ratio = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((m, n) => n - m); return (x + 0.05) / (y + 0.05); };
+const tokensOf = block => Object.fromEntries([...block.matchAll(/--([\w-]+):\s*(#[0-9a-f]{6})/g)].map(m => [m[1], m[2]]));
+const light = tokensOf(css.match(/:root\{[\s\S]*?\}/)[0]);
+const dark = { ...light, ...tokensOf(css.match(/:root\[data-theme="dark"\]\{[\s\S]*?\}/)[0]) };
+const autoDark = { ...light, ...tokensOf(css.match(/@media \(prefers-color-scheme: dark\)\{[\s\S]*?\}\}/)[0]) };
+T.eq(autoDark, dark, "自動深色與手動深色的 token 要相同");
+const pairs = [["ink", "bg"], ["ink", "surface"], ["ink", "surface2"], ["ink", "warn-bg"], ["ink", "danger-bg"], ["muted", "bg"], ["muted", "surface"], ["muted", "surface2"], ["muted", "accent-weak"], ["accent", "bg"], ["accent", "surface"], ["accent", "surface2"], ["accent", "accent-weak"], ["accent", "warn-bg"], ["accent-ink", "accent"], ["bar-ink", "bar"], ["bar-muted", "bar"], ["surface", "ok"], ["ok", "surface"], ["warn", "surface"], ["info", "surface"], ["danger", "surface"], ["danger", "danger-bg"], ["bg", "ink"]];
+[["淺色", light], ["深色", dark]].forEach(([n, t]) => pairs.forEach(([a, b]) => T.ok(ratio(t[a], t[b]) >= 4.5, `${n} ${a} 在 ${b} 上對比 ${ratio(t[a], t[b]).toFixed(2)}`)));
+
 T.done();

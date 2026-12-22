@@ -2,9 +2,9 @@
 """瀏覽器測試（Playwright）。只印失敗摘要。
 用法：python3 tests/e2e.py [--full] [--shots 目錄]
   預設快速模式：390 淺色／深色＋1280，各分頁開啟檢查溢出；記錄訓練完整操作一次（390）。
-  --full：v1.0 用，寬度 320／390／768／1280 × 深淺色。
+  --full：v1.0 用，寬度 320／390／768／1280 × 深淺色，每種組合都把每個按鈕動作與欄位操作過一次（flow_all）。
 """
-import argparse, datetime, functools, http.server, json, os, socketserver, sys, tempfile, threading
+import argparse, datetime, functools, http.server, json, os, re, socketserver, sys, tempfile, threading
 
 from playwright.sync_api import sync_playwright
 
@@ -34,7 +34,22 @@ CHECK_JS = """() => ({ sw: document.documentElement.scrollWidth, w: innerWidth,
   bad: (document.body.innerText.match(/undefined|NaN|\\[object Object\\]|\\bnull\\b/) || [""])[0] })"""
 
 
+# 可操作的元件要在畫面內、按鈕文字不被切掉、輸入框字級至少 16px（iPhone 才不會自動放大）
+LAYOUT_JS = """() => { const out = [], W = innerWidth;
+  document.querySelectorAll("button,input,select,textarea,.stat,.prow,.mrow").forEach(e => {
+    if(e.matches("[type=radio],[type=file],[type=checkbox]") || e.closest(".scrollchips,[hidden]") || !e.getClientRects().length) return;
+    const r = e.getBoundingClientRect(), n = (e.dataset.act || e.id || e.className) + "「" + (e.innerText || "").slice(0, 12) + "」";
+    if(!r.width || getComputedStyle(e).visibility === "hidden") return;
+    if(r.left < -1 || r.right > W + 1) out.push("超出畫面 " + n);
+    if(e.tagName === "BUTTON" && e.scrollWidth > e.clientWidth + 1 && !e.querySelector(".prb")) out.push("文字被切 " + n);
+    if(e.matches("input,select,textarea") && parseFloat(getComputedStyle(e).fontSize) < 16) out.push("字級過小 " + n);
+  });
+  return [...new Set(out)].slice(0, 4); }"""
+
+
 def check(page, where):
+    for x in page.evaluate(LAYOUT_JS):
+        ok(False, f"{where}：{x}")
     r = page.evaluate(CHECK_JS)
     ok(r["sw"] <= r["w"], f"{where}：橫向溢出 scrollWidth={r['sw']} > {r['w']}")
     ok(not r["bad"], f"{where}：畫面出現 {r['bad']}")
@@ -248,7 +263,7 @@ def flow(browser, url, base, tmp, shots):
     page.locator("#w-date").dispatch_event("change")
     d = data_of(page)
     ok(any(w["date"] == y for w in d["workouts"]), "改日期")
-    page.click("text=日期、備註與更多")
+    ok(page.is_visible("#w-memo"), "改日期後選單不收起")
     page.click("[data-act=w-del]")
     ok(len(data_of(page)["workouts"]) == 1, "刪除訓練")
     page.click("#toast [data-act=undo]")
@@ -681,6 +696,500 @@ def flow_v05(browser, url, base, shots):
     ctx.close()
 
 
+def src():
+    return open(os.path.join(ROOT, "index.html"), encoding="utf-8").read()
+
+
+def all_ops():
+    """從原始碼抓出全部操作：onClick 的 case、onChange／onInput 會處理的欄位。"""
+    js = src()
+    body = js[js.index("function onClick(e){"):js.index("function onInput(e){")]
+    acts = set(re.findall(r'case "([\w-]+)"', body))
+    fields = {f"set={x}" for x in re.findall(r'data-set="(\w+)"', js)} | {f"xf={x}" for x in re.findall(r'data-xf="(\w+)"', js)}
+    fields |= {f"wf={x}" for x in re.findall(r'data-wf="(\w+)"', js)} | {f"q={x}" for x in re.findall(r'data-q="(\w+)"', js)}
+    fields |= {"sf=w", "sf=r", "sf=t", "sf=d", "sf=m", "sf=rpe", "sk=kind", "ef=memo", "tf=name", "et", "ti", "xr", "xn", "bwd", "file=import"}
+    return acts, fields
+
+
+SPY_JS = """() => {
+  addEventListener("click", e => { const b = e.target.closest && e.target.closest("[data-act]"); if(b && !b.disabled) window.__op("act", b.dataset.act); }, true);
+  const f = e => { const d = e.target.dataset; if(!d) return; ["set","xf","wf","q","sf","sk","ef","tf","file"].forEach(k => { if(d[k]) window.__op("field", k + "=" + d[k]); }); ["et","ti","xr","xn","bwd"].forEach(k => { if(d[k] != null) window.__op("field", k); }); };
+  addEventListener("change", f, true); addEventListener("input", f, true);
+}"""
+
+
+def flow_all(browser, url, base, tmp, W, scheme, shots):
+    """v1.0：同一個寬度與主題下，每個分頁、每個操作都做一次，每一步都檢查溢出、切字、錯誤字串。"""
+    tag, where = f"{W}-{scheme}", f"{W}px {scheme}"
+    ctx = browser.new_context(viewport={"width": W, "height": 800}, color_scheme=scheme, accept_downloads=True, has_touch=W < 920, timezone_id="Asia/Taipei")
+    page = ctx.new_page()
+    page.set_default_timeout(6000)
+    errs, reqs, did = [], [], {"act": set(), "field": set()}
+    watch(page, errs, reqs, base)
+    page.expose_function("__op", lambda k, v: did[k].add(v))
+    page.add_init_script(f"({SPY_JS})()")
+    page.goto(url)
+    step = [""]
+
+    def C(name):
+        step[0] = name
+        check(page, f"{where} {name}")
+
+    def A(act, nth=0, **kw):
+        sel = f"[data-act={act}]" + "".join(f"[data-{k}='{v}']" for k, v in kw.items())
+        page.locator(sel).nth(nth).click()
+
+    def shot(name, full=False):
+        if shots:
+            page.screenshot(path=os.path.join(shots, f"all-{tag}-{name}.png"), full_page=full)
+
+    def commit(sel, v):
+        page.fill(sel, v)
+        page.locator(sel).first.blur()
+
+    try:
+        # 空狀態：每個分頁
+        for t in ["train", "history", "stats", "ex", "settings"]:
+            A("tab", v=t)
+            C(f"空狀態 {t}")
+        d0 = seed(90, active=False)
+        d0["exercises"].append({"id": "c-free", "name": "沒用過的動作", "part": "arms", "type": "wr", "created": 1, "updated": 1})
+        page.evaluate(f"d => localStorage.setItem('{KEY}', JSON.stringify(d))", d0)
+        page.reload()
+        C("開始畫面")
+        shot("start", True)
+        A("goto-settings")
+        ok(page.is_visible("[data-act=export]"), f"{where} 備份提醒連到設定")
+        # 開始畫面 → 打開最近訓練 → 返回
+        A("tab", v="train")
+        A("open-w", 0)
+        ok(page.locator(".whead").count() == 1, f"{where} 開始畫面的最近訓練要打得開")
+        C("從開始畫面打開訓練")
+        A("back")
+        ok(page.is_visible("[data-act=start]"), f"{where} 返回開始畫面")
+        # 補登：日期改變按鈕文字，範本也用這個日期
+        page.click("text=補登其他日期")
+        past = (datetime.date.today() - datetime.timedelta(days=200)).isoformat()
+        commit("#new-date", past)
+        ok("補登" in page.inner_text("[data-act=start]"), f"{where} 補登按鈕文字")
+        C("補登")
+        A("start")
+        C("開始後加入動作")
+        A("pick-part", v="chest")
+        A("pick-part", v="")
+        page.fill("#pick-q", "squat")
+        A("pick-ex", id="b-squat")
+        A("w-step", dir="1")
+        A("r-step", dir="1")
+        A("set-done")
+        ok(not page.is_visible("#restbar"), f"{where} 補登不倒數")
+        A("finish")
+        A("undo")
+        ok(page.locator(".entry").count() == 1, f"{where} 完成訓練可以復原")
+        A("finish")
+        # 再做一次、範本開始
+        A("again")
+        page.click("text=日期、備註與更多")
+        C("再做一次")
+        A("w-del")
+        A("undo")
+        page.click("text=日期、備註與更多")
+        A("w-del")
+        A("tpl-start", id="t1")
+        C("從範本開始")
+        # 訓練：四種類型各加一個
+        for i in ["b-pullup", "b-plank", "b-treadmill"]:
+            A("pick")
+            A("pick-ex", id=i)
+        n_ent = page.locator(".entry").count()
+        ok(n_ent == 6, f"{where} 六個動作：{n_ent}")
+        commit("[data-sf=w] >> nth=0", "102.5")
+        commit("[data-sf=r] >> nth=0", "8")
+        commit("[data-sf=t]", "75")
+        commit("[data-sf=d]", "5.25")
+        commit("[data-sf=m]", "32.5")
+        A("set-more", 1)
+        page.locator("label:has(input[data-sk=kind][value=d])").click()
+        commit("[data-sf=rpe]", "8.5")
+        C("訓練（組設定）")
+        A("add-set")
+        A("del-set")
+        A("undo")
+        A("e-menu", 0)
+        page.fill(".entry >> nth=0 >> [data-tk=lo]", "8")
+        page.fill(".entry >> nth=0 >> [data-tk=hi]", "12")
+        page.locator(".entry >> nth=0 >> [data-tk=hi]").blur()
+        page.select_option(".entry >> nth=0 >> select[data-xr]", "45")
+        commit(".entry >> nth=0 >> [data-xn]", "座椅 4、握距寬一指，記得先收肩胛再推")
+        commit(".entry >> nth=0 >> [data-ef=memo]", "今天右肩有點緊")
+        C("訓練（動作選單）")
+        shot("menu")
+        A("e-move", 1)
+        A("e-menu", 0)
+        A("set-done", 0)
+        ok(page.get_attribute("[data-act=set-done] >> nth=0", "aria-pressed") == "false" and page.is_visible("text=先填這一組的數字"), f"{where} 沒填數字不能打勾")
+        commit("[data-sf=w] >> nth=0", "40")
+        commit("[data-sf=r] >> nth=0", "8")
+        A("set-done", 0)
+        ok(page.is_visible("#restbar"), f"{where} 開始倒數")
+        C("休息倒數")
+        shot("train")
+        A("rest-plus")
+        A("rest-minus")
+        A("rest-skip")
+        # 輔助切換：自體重動作
+        pu = page.locator(".entry", has=page.locator("[data-act=ex-page][data-id=b-pullup]"))
+        pu.locator("[data-act=e-menu]").click()
+        A("e-assist")
+        A("e-del")
+        A("undo")
+        # 訓練的日期、備註、體重
+        page.click("text=日期、備註與更多")
+        commit("#w-memo", "睡得好")
+        commit("#w-bw", "73.2")
+        commit("#w-date", (datetime.date.today() - datetime.timedelta(days=1)).isoformat())
+        ok("昨天" in page.inner_text(".wsub"), f"{where} 改日期後標題跟著變")
+        C("訓練（日期與備註）")
+        # 存成範本 → 編輯 → 刪除 → 復原
+        A("tpl-from-w")
+        C("存成範本")
+        A("tpl-cancel")
+        page.reload()
+        ent = next(w for w in data_of(page)["workouts"] if w["id"] == data_of(page)["active"])
+        ok(ent["memo"] == "睡得好" and any(s.get("w") == 102.5 for e in ent["entries"] for s in e["sets"]), f"{where} 重新整理後資料還在")
+        A("finish")
+        A("tpl-new")
+        A("tpl-save")
+        C("範本（錯誤提示）")
+        page.fill("#t-name", "全身")
+        A("tpl-add")
+        C("加入動作到範本")
+        A("pick-close")
+        for i in ["b-squat", "b-bench"]:
+            A("tpl-add")
+            A("pick-ex", id=i)
+        A("ti-sets", 1)
+        A("ti-move", 1)
+        commit("[data-ti='0'][data-tk=lo]", "5")
+        A("tpl-add")
+        A("new-ex-pick")
+        page.fill("#x-name", f"新動作 {tag}")
+        A("ex-save")
+        A("ti-del", 0)
+        C("範本編輯")
+        shot("tpl")
+        A("tpl-save")
+        ok(any(t["name"] == "全身" and len(t["items"]) == 2 for t in data_of(page)["templates"]), f"{where} 範本存檔")
+        A("tpl-edit", 2)
+        A("tpl-del")
+        A("undo")
+        ok(len(data_of(page)["templates"]) == 3, f"{where} 範本復原")
+        # 歷史：搜尋、篩選、更多、月曆
+        A("tab", v="history")
+        C("歷史")
+        A("h-more")
+        C("歷史（更多）")
+        A("h-part", v="legs")
+        page.fill("#h-q", "沒有這個動作")
+        A("h-clear")
+        A("open-w", 1)
+        C("歷史訓練")
+        A("back")
+        A("h-view", v="cal")
+        A("cal-nav", dir="-1")
+        C("月曆")
+        shot("cal")
+        A("cal-today")
+        page.click("[data-act=cal-nav][data-dir='-1']")
+        page.locator(".cday.on").first.click()
+        ok(page.locator(".whead").count() == 1, f"{where} 月曆點日期打開訓練")
+        A("tab", v="history")
+        A("h-view", v="list")
+        # 統計
+        A("tab", v="stats")
+        C("統計")
+        shot("stats", True)
+        A("wk", dir="-1")
+        A("wk", dir="1")
+        A("mo", dir="-1")
+        C("統計（上個月）")
+        commit("#bw-w", "72.8")
+        A("bw-save")
+        for r in ["3m", "1y", "all"]:
+            A("bw-range", v=r)
+        page.locator("[data-act=bw-pt]").first.click(force=True)
+        A("bw-more")
+        A("bw-del")
+        A("undo")
+        C("統計（體重）")
+        # 動作：篩選、釘選、隱藏、新增、編輯、刪除、順序
+        A("tab", v="ex")
+        C("動作")
+        A("ex-part", v="legs")
+        A("ex-part", v="")
+        page.locator("label:has(input[data-set=showHidden])").click()
+        page.fill("#ex-q", "隱藏")
+        ok(page.locator("[data-act=ex-page]").count() >= 1, f"{where} 顯示已隱藏")
+        page.fill("#ex-q", "")
+        A("ex-pin", id="b-dip")
+        A("ex-page", id="b-bench")
+        C("動作頁")
+        shot("trend")
+        for m in ["e1rm", "vol", "maxW"]:
+            A("ex-metric", v=m)
+            C(f"動作頁 {m}")
+        for r in ["3m", "1y", "all"]:
+            A("ex-range", v=r)
+        page.locator("[data-act=pt]").first.click(force=True)
+        A("xp-more")
+        A("xp-pin")
+        A("xp-edit")
+        C("動作表單")
+        commit("#x-en", "Bench")
+        commit("#x-note", "固定備註")
+        page.locator("label:has(input[data-xf=part][value=arms])").click()
+        page.locator("label:has(input[data-xf=part][value=chest])").click()
+        page.select_option("#x-rest", "120")
+        page.select_option("#x-inc", "1.25")
+        page.locator("label:has(input[data-xf=hidden])").click()
+        page.locator("label:has(input[data-xf=hidden])").click()
+        A("ex-save")
+        A("goto-w")
+        ok(page.locator(".whead").count() == 1, f"{where} 看這次訓練")
+        A("tab", v="ex")
+        for i in ["b-pullup", "b-plank", "b-treadmill", "c-long"]:
+            A("ex-page", id=i)
+            for k in range(page.locator("[data-act=ex-metric]").count()):
+                page.locator("[data-act=ex-metric]").nth(k).click()
+                C(f"動作頁 {i} 指標 {k + 1}")
+            A("xp-back")
+        A("new-ex")
+        page.locator("label:has(input[data-xf=type][value=time])").click()
+        C("新增動作")
+        A("ex-cancel")
+        A("ex-page", id="c-free")
+        C("沒有紀錄的動作頁")
+        A("xp-edit")
+        A("ex-del")
+        A("undo")
+        ok(any(x["id"] == "c-free" for x in data_of(page)["exercises"]), f"{where} 自訂動作刪除後復原")
+        A("ro-start")
+        C("調整順序")
+        A("ro-move", 1)
+        A("ro-cancel")
+        A("ro-start")
+        A("ro-move", 1)
+        A("ro-done")
+        A("ro-start")
+        A("ro-reset")
+        A("undo")
+        # 設定：主題、單位、每次調整、計時、匯出匯入
+        A("tab", v="settings")
+        C("設定")
+        shot("settings", True)
+        bg = lambda: page.evaluate("getComputedStyle(document.body).backgroundColor")
+        page.locator("label:has(input[data-set=theme][value=light])").click()
+        light = bg()
+        C("設定（手動淺色）")
+        page.locator("label:has(input[data-set=theme][value=dark])").click()
+        dark = bg()
+        C("設定（手動深色）")
+        page.reload()
+        ok(light != dark and bg() == dark, f"{where} 主題切換後重新整理仍保留")
+        A("tab", v="settings")
+        page.locator("label:has(input[data-set=theme][value=auto])").click()
+        ok(bg() == (dark if scheme == "dark" else light), f"{where} 自動主題跟著系統")
+        page.locator("label:has(input[data-set=unit][value=lb])").click()
+        page.select_option("#s-step", "10")
+        for t in ["train", "history", "stats", "ex"]:
+            A("tab", v=t)
+            C(f"{t}（lb）")
+        A("ex-page", id="b-bench")
+        C("動作頁（lb）")
+        A("tab", v="settings")
+        page.locator("label:has(input[data-set=unit][value=kg])").click()
+        page.select_option("#s-rest", "60")
+        page.locator("label:has(input[data-set=restLoud])").click()
+        A("rest-test")
+        page.locator("label:has(input[data-set=restOn])").click()
+        page.locator("label:has(input[data-set=restOn])").click()
+        before = page.evaluate("() => JSON.parse(JSON.stringify(S))")
+        with page.expect_download() as dl:
+            A("export")
+        path = os.path.join(tmp, f"all-{tag}.json")
+        dl.value.save_as(path)
+        page.evaluate("() => localStorage.clear()")
+        page.reload()
+        A("tab", v="settings")
+        page.set_input_files("input[data-file=import]", path)
+        page.wait_for_selector("[data-act=imp-merge]")
+        C("匯入預覽")
+        A("imp-cancel")
+        page.set_input_files("input[data-file=import]", path)
+        page.wait_for_selector("[data-act=imp-merge]")
+        A("imp-merge")
+        page.set_input_files("input[data-file=import]", path)
+        page.wait_for_selector("[data-act=imp-replace]")
+        A("imp-replace")
+        C("取代確認")
+        A("imp-replace-ok")
+        after = page.evaluate("() => JSON.parse(JSON.stringify(S))")
+        for k in ["workouts", "templates", "bodyweights"]:
+            ok(sorted(after[k], key=lambda x: x.get("id") or x["date"]) == sorted(before[k], key=lambda x: x.get("id") or x["date"]), f"{where} 匯出→清空→匯入後 {k} 相同")
+        for k in ["unit", "step", "restSec", "restLoud", "restOn"]:
+            ok(after["settings"][k] == before["settings"][k], f"{where} 匯入後設定 {k} 相同")
+        ex = lambda d: sorted(([x["id"], x["name"], x["note"], x["pin"], x["ord"], x["rest"], x["inc"], x["hidden"]] for x in d["exercises"]))
+        ok(ex(after) == ex(before), f"{where} 匯入後動作相同")
+    except Exception as e:
+        shot("FAIL")
+        ok(False, f"{where}「{step[0]}」之後：{type(e).__name__}: {str(e)[:500]}")
+    acts, fields = all_ops()
+    other = {"bad-dl", "export-dl"}  # 需要壞資料或手機分享，在 flow_v10 測
+    ok(not (acts - other - did["act"]), f"{where} 沒點到的操作：{sorted(acts - other - did['act'])}")
+    ok(not (fields - did["field"]), f"{where} 沒操作到的欄位：{sorted(fields - did['field'])}")
+    ok(not errs, f"{where} console：" + "; ".join(errs[:3]))
+    ok(not reqs, f"{where} 外部請求：" + ", ".join(reqs[:3]))
+    ctx.close()
+
+
+HIDE_JS = "h => { Object.defineProperty(document, 'hidden', { get: () => h, configurable: true }); document.dispatchEvent(new Event('visibilitychange')); }"
+
+
+def flow_v10(browser, url, base, tmp):
+    """v1.0 修正的情況：補登日期、切走前存檔、兩個分頁、隔夜、忘了按完成、壞資料下載、手機分享。"""
+    today = datetime.date.today()
+    errs, reqs = [], []
+
+    def fresh(data, **kw):
+        ctx = browser.new_context(viewport={"width": 390, "height": 860}, accept_downloads=True, **kw)
+        page = ctx.new_page()
+        page.set_default_timeout(6000)
+        watch(page, errs, reqs, base)
+        page.goto(url)
+        if data is not None:
+            page.evaluate(f"d => localStorage.setItem('{KEY}', typeof d === 'string' ? d : JSON.stringify(d))", data)
+            page.reload()
+        return ctx, page
+
+    active = lambda p: next(w for w in data_of(p)["workouts"] if w["id"] == data_of(p)["active"])
+    # 補登日期對範本與再做一次也有效；換分頁後清掉
+    past = (today - datetime.timedelta(days=9)).isoformat()
+    for sel in ["[data-act=tpl-start][data-id=t1]", "[data-act=again] >> nth=0"]:
+        ctx, p = fresh(seed(3, False))
+        p.click("text=補登其他日期")
+        p.fill("#new-date", past)
+        p.click(sel)
+        ok(active(p)["date"] == past and active(p)["start"] is None, f"補登日期：{sel}")
+        ctx.close()
+    ctx, p = fresh(seed(3, False))
+    p.click("text=補登其他日期")
+    p.fill("#new-date", past)
+    go_tab(p, "stats")
+    go_tab(p, "train")
+    ok(p.inner_text("[data-act=start]") == "開始空白訓練", "離開分頁後清掉補登日期")
+    ctx.close()
+    # 輸入到一半切走
+    ctx, p = fresh(seed(3))
+    p.click("[data-sf=r] >> nth=1")
+    p.keyboard.type("9")
+    p.evaluate(HIDE_JS, True)
+    ok(active(p)["entries"][0]["sets"][1].get("r") == 9, "輸入到一半切走也要存")
+    p.evaluate(HIDE_JS, False)
+    p.click("[data-act=e-menu] >> nth=0")
+    p.click("[data-ef=memo]")
+    p.keyboard.type("肩膀緊")
+    p.evaluate(HIDE_JS, True)
+    ok(active(p)["entries"][0].get("memo") == "肩膀緊", "備註寫到一半切走也要存")
+    ctx.close()
+    # lb 顯示值是四捨五入的，沒改就不能寫回去
+    d = seed(3)
+    d["settings"]["unit"] = "lb"
+    d["workouts"][-1]["entries"][0]["sets"][0]["w"] = 100
+    ctx, p = fresh(d)
+    p.click("[data-sf=w] >> nth=0")
+    p.evaluate(HIDE_JS, True)
+    ok(active(p)["entries"][0]["sets"][0]["w"] == 100, "lb 沒改數字時重量不變")
+    ctx.close()
+    # 填完目標直接點 ✓，慢慢按也要有反應
+    ctx, p = fresh(seed(8))
+    p.click("[data-act=e-menu] >> nth=0")
+    p.fill("[data-et][data-tk=hi] >> nth=0", "12")
+    p.click("[data-act=set-done] >> nth=1", delay=150)
+    p.wait_for_timeout(80)
+    ok(p.get_attribute("[data-act=set-done] >> nth=1", "aria-pressed") == "true", "填目標後點 ✓ 有反應")
+    ok(p.locator(".entry >> nth=0 >> .sug").count() == 1, "填目標後出現建議")
+    ctx.close()
+    # 兩個分頁：不互相覆蓋
+    ctx, p = fresh(seed(3, False))
+    p2 = ctx.new_page()
+    watch(p2, errs, reqs, base)
+    p2.goto(url)
+    go_tab(p, "stats")
+    p.fill("#bw-w", "70.1")
+    p.click("[data-act=bw-save]")
+    p2.wait_for_timeout(150)
+    go_tab(p2, "ex")
+    p2.click("[data-act=ex-pin][data-id=b-dip]")
+    d = data_of(p2)
+    ok(any(b["w"] == 70.1 for b in d["bodyweights"]) and any(x.get("pin") for x in d["exercises"]), "兩個分頁都改，資料都在")
+    ctx.close()
+    # 隔夜回來：日期更新
+    ctx, p = fresh(seed(3, False))
+    p.clock.install(time=datetime.datetime.combine(today, datetime.time(22, 0)))
+    p.reload()
+    go_tab(p, "stats")
+    p.clock.fast_forward(10 * 3600 * 1000)
+    p.evaluate(HIDE_JS, False)
+    ok(p.input_value("#bw-date") == p.evaluate("todayStr()"), "隔夜回來體重日期是今天")
+    ctx.close()
+    # 改舊紀錄勾 ✓ 不倒數
+    ctx, p = fresh(seed(3, False))
+    go_tab(p, "history")
+    p.click("[data-act=open-w] >> nth=0")
+    p.click(".ck >> nth=0")
+    if p.get_attribute(".ck >> nth=0", "aria-pressed") == "false":
+        p.click(".ck >> nth=0")
+    ok(not p.is_visible("#restbar"), "改舊紀錄不倒數")
+    ctx.close()
+    # 讀不出來的資料：提示、可下載、不覆蓋
+    ctx, p = fresh("{壞掉的資料")
+    ok(p.is_visible("text=原本的資料無法讀取"), "壞資料提示")
+    with p.expect_download() as dl:
+        p.click("[data-act=bad-dl]")
+    f = os.path.join(tmp, "bad-raw.json")
+    dl.value.save_as(f)
+    ok(open(f, encoding="utf-8").read() == "{壞掉的資料", "下載的內容就是原本的資料")
+    p.click("[data-act=start]")
+    p.reload()
+    go_tab(p, "settings")
+    ok(p.locator("[data-act=bad-dl]").count() == 1, "之後在設定還能下載")
+    ctx.close()
+    # 手機分享：成功、取消、改用下載
+    ua = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1"
+    ctx, p = fresh(seed(3, False), user_agent=ua)
+    p.evaluate("() => { navigator.canShare = () => true; navigator.share = async d => { window.__n = d.files[0].name; if(window.__abort){ const e = new Error('x'); e.name = 'AbortError'; throw e; } }; }")
+    go_tab(p, "settings")
+    p.evaluate("() => { window.__abort = true; }")
+    p.click("[data-act=export]")
+    ok(wait_text(p, "已取消分享") and data_of(p)["settings"]["lastBackup"] == 0, "取消分享不算備份")
+    p.evaluate("() => { window.__abort = false; }")
+    p.click("[data-act=export]")
+    ok(wait_text(p, "已分享備份") and p.evaluate("window.__n").startswith("workout-log-backup-") and data_of(p)["settings"]["lastBackup"] > 0, "分享備份")
+    check(p, "設定（手機分享）")
+    with p.expect_download():
+        p.click("[data-act=export-dl]")
+    ctx.close()
+    # 只有體重也能匯出；快滿時提醒
+    ctx, p = fresh({"schema": 5, "bodyweights": [{"date": today.isoformat(), "w": 70, "updated": 1}]})
+    go_tab(p, "settings")
+    ok(p.is_enabled("[data-act=export]"), "只有體重也能匯出")
+    p.evaluate("() => { store.last = 'x'.repeat(2.2e6); render(); }")
+    ok(p.is_visible("text=儲存空間已用約 88%"), "空間快滿要提醒")
+    ctx.close()
+    ok(not errs, "v10 console：" + "; ".join(errs[:3]))
+    ok(not reqs, "v10 外部請求：" + ", ".join(reqs[:3]))
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--full", action="store_true")
@@ -696,7 +1205,8 @@ def main():
             if a.full:
                 for W in [320, 390, 768, 1280]:
                     for sc in ["light", "dark"]:
-                        overview(b, url, base, W, sc, a.shots, f"{W}-{sc}")
+                        overview(b, url, base, W, sc, None, f"{W}-{sc}")
+                        flow_all(b, url, base, tmp, W, sc, a.shots)
             else:
                 overview(b, url, base, 390, "light", a.shots, "390-light")
                 overview(b, url, base, 390, "dark", a.shots, "390-dark")
@@ -707,6 +1217,7 @@ def main():
             flow_v03(b, url, base, a.shots)
             flow_v04(b, url, base, a.shots)
             flow_v05(b, url, base, a.shots)
+            flow_v10(b, url, base, tmp)
         except Exception as e:
             fails.append(f"例外：{type(e).__name__}: {str(e)[:1500]}")
         finally:
