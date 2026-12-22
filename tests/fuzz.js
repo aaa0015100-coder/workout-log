@@ -11,7 +11,7 @@ const NUMS = [null, undefined, "", 0, -1, 2.5, 60, 1e9, NaN, "80", "abc", -20, 0
 
 function randSet(){ return { id: pickOne([undefined, "s" + Math.floor(rnd() * 50)]), w: pickOne(NUMS), r: pickOne(NUMS), t: pickOne(NUMS), d: pickOne(NUMS), kind: pickOne(["n", "w", "d", "x", null]), rpe: pickOne(NUMS), done: pickOne([true, false, "yes"]) }; }
 function randData(exIds){
-  const exercises = Array.from({ length: Math.floor(rnd() * 8) }, (_, i) => ({ id: pickOne(["c" + i, undefined, "b-bench"]), name: pickOne(WEIRD), en: pickOne(WEIRD), part: pickOne(["chest", "legs", "zzz", null]), type: pickOne(["wr", "bw", "time", "dist", "bad"]), hidden: pickOne([true, false]), created: pickOne(NUMS), updated: pickOne(NUMS) }));
+  const exercises = Array.from({ length: Math.floor(rnd() * 8) }, (_, i) => ({ id: pickOne(["c" + i, undefined, "b-bench"]), name: pickOne(WEIRD), en: pickOne(WEIRD), note: pickOne(WEIRD), pin: pickOne([true, false, "y"]), ord: pickOne(NUMS), part: pickOne(["chest", "legs", "zzz", null]), type: pickOne(["wr", "bw", "time", "dist", "bad"]), hidden: pickOne([true, false]), created: pickOne(NUMS), updated: pickOne(NUMS) }));
   const ids = exIds.concat(exercises.map(x => x.id)).concat(["nope", null]);
   const workouts = Array.from({ length: Math.floor(rnd() * 25) }, (_, i) => ({
     id: pickOne(["w" + i, undefined, "w0"]), date: pickOne(["2026-11-0" + (1 + (i % 9)), "2026-13-01", "", null, "2026-12-04", 5]),

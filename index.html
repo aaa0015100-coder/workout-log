@@ -508,6 +508,9 @@ body.has-rest .wrap{padding-bottom:calc(240px + env(safe-area-inset-bottom,0px))
 .rorow .iconbtn{min-width:34px;height:34px}
 .handle{display:grid;place-items:center;height:40px;font-size:1.3rem;color:var(--muted);cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none}
 .rorow.dragging{opacity:.85;box-shadow:0 4px 14px rgba(0,0,0,.18);border-radius:10px;position:relative;z-index:2}
+/* v0.5：固定備註 */
+.fixnote{font-size:.84rem;color:var(--ink);background:var(--surface2);border-radius:10px;padding:7px 12px;white-space:pre-wrap;overflow-wrap:anywhere;border-left:3px solid var(--accent)}
+.xhead .fixnote{margin-top:6px}
 @media (min-width:920px){body.has-rest .toast{bottom:calc(104px + env(safe-area-inset-bottom,0px))}}
 @media (max-width:919px){.restbar{bottom:calc(72px + env(safe-area-inset-bottom,0px))}body.in-form .restbar{bottom:calc(12px + env(safe-area-inset-bottom,0px))}}
 @media (max-width:360px){.restbar .rb button{min-width:42px;padding:0 7px}.restbar .rt{font-size:1.6rem}}
@@ -524,9 +527,9 @@ body.has-rest .wrap{padding-bottom:calc(240px + env(safe-area-inset-bottom,0px))
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 <div class="restbar" id="restbar" role="timer" aria-label="休息計時" hidden></div>
 <script>
-const APP_VERSION = "0.4";
+const APP_VERSION = "0.5";
 const UPDATED = "2026-12-22";
-const SCHEMA = 4;
+const SCHEMA = 5;
 
 /* ===== 選項 ===== */
 const PARTS = [["chest","胸"],["back","背"],["shoulder","肩"],["legs","腿"],["glutes","臀"],["arms","手臂"],["core","核心"],["cardio","有氧"],["other","其他"]];
@@ -602,6 +605,7 @@ const BUILTIN = [
 ];
 
 const CHANGELOG = [
+  ["0.5", "2026-12-22", "動作的固定備註（例如座椅高度、握距），每次做這個動作都會顯示在動作卡上；可以在動作的「編輯」或訓練中的「⋯」修改。"],
   ["0.4", "2026-12-22", "動作清單可以自己調整順序（每個部位內拖曳或用 ↑↓）；可以釘選常用動作，固定在「加入動作」最上面。"],
   ["0.3", "2026-12-22", "次數也有 −／＋；目標次數與進步建議（雙重進步法）；統計分頁：各部位每週組數、每月報告、體重紀錄；自體重動作可看總負重；歷史可切換月曆。"],
   ["0.2", "2026-12-22", "版面改版；動作頁加趨勢圖（最大重量、估算 1RM、訓練量）與個人紀錄，記錄時標示 PR；休息計時；範本與「再做一次」。"],
@@ -655,7 +659,7 @@ function fmtMin(sec){ const m = sec / 60; return fmtNum(m, 1); }
 function fmtSec(sec){ if(sec < 60) return sec + " 秒"; const m = Math.floor(sec / 60), s = sec % 60; return s ? `${m} 分 ${s} 秒` : `${m} 分`; }
 
 /* ===== 資料正規化 ===== */
-function builtinEx(b){ return { id: "b-" + b[0], name: b[1], en: b[2], part: b[3], type: b[4], builtin: true, hidden: false, pin: false, ord: null, rest: null, inc: null, created: 0, updated: 0 }; }
+function builtinEx(b){ return { id: "b-" + b[0], name: b[1], en: b[2], part: b[3], type: b[4], builtin: true, hidden: false, pin: false, ord: null, rest: null, inc: null, note: "", created: 0, updated: 0 }; }
 function normalizeExercise(raw){
   const now = Date.now();
   return {
@@ -670,6 +674,7 @@ function normalizeExercise(raw){
     ord: numOr(raw.ord, 0, 9999, true),
     rest: REST_OPTS.includes(raw.rest) ? raw.rest : null,
     inc: numOr(raw.inc, 0.1, 50),
+    note: str(raw.note, 200),
     created: ts(raw.created) ?? now,
     updated: ts(raw.updated) ?? now
   };
@@ -767,6 +772,7 @@ function migrate(d){
   const exIds = new Set(exercises.map(x => x.id));
   const workouts = cleanEntries(dedupeById((Array.isArray(d.workouts) ? d.workouts : []).filter(isObj).map(normalizeWorkout)), exIds);
   // schema 1 → 2：新增範本（templates）、每個動作的休息秒數（exercise.rest）與休息計時設定
+  // schema 4 → 5：exercise.note（固定備註），沒有就是空字串
   // schema 3 → 4：exercise.pin（釘選常用）、exercise.ord（自訂順序），沒有就是預設值
   // schema 2 → 3：新增目標次數（entry.target、範本的 lo/hi）、加重幅度（exercise.inc）、體重紀錄（bodyweights）
   const templates = cleanTemplates(dedupeById((Array.isArray(d.templates) ? d.templates : []).filter(isObj).map(normalizeTemplate)), exIds);
@@ -1388,11 +1394,13 @@ function renderEntry(w, e, idx, total){
       ${ex.type === "bw" ? `<button class="btn" type="button" data-act="e-assist" ${de} aria-pressed="${e.assist}">${e.assist ? "改回加重" : "改成輔助"}</button>` : ""}
       <button class="btn danger" type="button" data-act="e-del" ${de} style="margin-left:auto">刪除動作</button></div>
     <div class="mgrid">${tgt}<div class="field"><label for="er-${esc(e.id)}">組間休息</label><select id="er-${esc(e.id)}" data-xr="${esc(ex.id)}">${restOptions(ex.rest)}</select></div></div>
-    <div class="field"><label for="em-${esc(e.id)}">這個動作的備註</label><textarea id="em-${esc(e.id)}" data-ef="memo" ${de} maxlength="500">${esc(e.memo)}</textarea></div>
+    <div class="field"><label for="en-${esc(e.id)}">固定備註 <span class="unit">每次做這個動作都會顯示，例如座椅高度</span></label><textarea id="en-${esc(e.id)}" data-xn="${esc(ex.id)}" maxlength="200" rows="2">${esc(ex.note)}</textarea></div>
+    <div class="field"><label for="em-${esc(e.id)}">這次的備註</label><textarea id="em-${esc(e.id)}" data-ef="memo" ${de} maxlength="500" rows="2">${esc(e.memo)}</textarea></div>
   </div>` : (e.memo ? `<div class="ememo">${esc(e.memo)}</div>` : "");
   return `<section class="card entry" id="e-${esc(e.id)}">
     <div class="ehead"><button class="ename-btn" type="button" data-act="ex-page" data-id="${esc(ex.id)}"><span class="ename">${esc(ex.name)}</span><span class="een">${ex.en ? esc(ex.en) + "　" : ""}<span class="tl">看趨勢</span></span></button>
       <button class="iconbtn" type="button" data-act="e-menu" ${de} aria-pressed="${open}" aria-label="動作選項">⋯</button></div>
+    <div class="fixnote" data-exnote="${esc(ex.id)}"${ex.note ? "" : " hidden"}>${esc(ex.note)}</div>
     <div class="last">${lastTxt}</div>
     ${sugTxt}
     ${menu}
@@ -1555,6 +1563,7 @@ function renderExForm(){
     <div class="field"><label for="x-name">名稱（必填）</label><input id="x-name" class="txt${UI.exErr ? " err" : ""}" data-xf="name" value="${esc(d.name)}" maxlength="60" autocomplete="off"></div>
     ${UI.exErr ? `<div class="note danger">${esc(UI.exErr)}</div>` : ""}
     <div class="field"><label for="x-en">英文名（選填）</label><input id="x-en" class="txt" data-xf="en" value="${esc(d.en)}" maxlength="80" autocomplete="off"></div>
+    <div class="field"><label for="x-note">固定備註（選填）</label><textarea id="x-note" data-xf="note" maxlength="200" rows="2" placeholder="例如：座椅高度 4、握距寬一指">${esc(d.note || "")}</textarea><span class="hint" style="margin:2px 0 0">每次做這個動作，都會顯示在訓練的動作卡上。</span></div>
     <div><div class="lbl">部位</div><div class="seg mt-s" role="radiogroup" aria-label="部位">${PARTS.map(([k, l]) => `<label><input type="radio" name="x-part" data-xf="part" value="${k}"${d.part === k ? " checked" : ""}><span>${l}</span></label>`).join("")}</div></div>
     <div><div class="lbl">記錄方式</div><div class="seg mt-s" role="radiogroup" aria-label="記錄方式">${TYPES.map(([k, l]) => `<label><input type="radio" name="x-type" data-xf="type" value="${k}"${d.type === k ? " checked" : ""}${used && d.origType !== k ? " disabled" : ""}><span>${l}</span></label>`).join("")}</div>
       ${used ? `<p class="hint">已經有紀錄的動作不能改記錄方式，避免舊資料對不上。</p>` : `<p class="hint">自體重：引體向上、雙槓等，可記加重或輔助的重量。</p>`}</div>
@@ -1648,7 +1657,7 @@ function prTiles(ex, all, u){
 function renderExPage(){
   const m = exModel(), u = S.settings.unit, { ex, all, metrics, k, rg, pts, sel } = m;
   const head = `<div class="toolbar"><button class="btn" type="button" data-act="xp-back">返回</button><button class="pinbtn" type="button" data-act="xp-pin" aria-pressed="${ex.pin}" aria-label="${ex.pin ? "取消釘選" : "釘選為常用"}" style="margin-left:auto">${ex.pin ? "★" : "☆"}</button><button class="btn" type="button" data-act="xp-edit">編輯</button></div>
-  <div class="xhead"><div class="xname">${esc(ex.name)}</div><div class="xsub">${esc([ex.en, label(PARTS, ex.part), label(TYPES, ex.type)].filter(Boolean).join("　"))}${ex.hidden ? `<span class="tag">已隱藏</span>` : ""}</div></div>`;
+  <div class="xhead"><div class="xname">${esc(ex.name)}</div>${ex.note ? `<div class="fixnote">${esc(ex.note)}</div>` : ""}<div class="xsub">${esc([ex.en, label(PARTS, ex.part), label(TYPES, ex.type)].filter(Boolean).join("　"))}${ex.hidden ? `<span class="tag">已隱藏</span>` : ""}</div></div>`;
   if(!all.length) return `<div class="stack">${head}<div class="card empty"><p><b>還沒有紀錄</b></p><p>訓練時加入這個動作，這裡就會畫出變化。</p></div></div>`;
   const segs = metrics.length > 1 ? `<div class="segc" role="group" aria-label="指標">${metrics.map(([mk, ml]) => `<button type="button" data-act="ex-metric" data-v="${mk}" aria-pressed="${mk === k}">${ml}</button>`).join("")}</div>` : "";
   const ranges = `<div class="ranges" role="group" aria-label="時間範圍">${RANGES.map(r => `<button type="button" data-act="ex-range" data-v="${r[0]}" aria-pressed="${r[0] === rg[0]}">${r[1]}</button>`).join("")}</div>`;
@@ -1846,7 +1855,7 @@ function setTab(t){
   UI.openSet = null; UI.openEntry = null; UI.imp = null; UI.impConfirm = false;
   render(); window.scrollTo(0, 0);
 }
-function exSig(){ const d = UI.exDraft; return d ? JSON.stringify([d.name, d.en, d.part, d.type, d.hidden, d.rest, d.inc]) : ""; }
+function exSig(){ const d = UI.exDraft; return d ? JSON.stringify([d.name, d.en, d.part, d.type, d.hidden, d.rest, d.inc, d.note]) : ""; }
 function tplSig(){ const d = UI.tplDraft; return d ? JSON.stringify([d.name, d.items]) : ""; }
 function tplSig(){ const d = UI.tplDraft; return d ? JSON.stringify([d.name, d.items]) : ""; }
 function roSig(){ return UI.roDraft ? JSON.stringify(UI.roDraft) : ""; }
@@ -1857,8 +1866,8 @@ function confirmLeave(){
 }
 function openExForm(id, from, name){
   const x = id ? exMap().get(id) : null;
-  UI.exDraft = x ? { id: x.id, name: x.name, en: x.en, part: x.part, type: x.type, origType: x.type, hidden: x.hidden, builtin: x.builtin, rest: x.rest, inc: x.inc } :
-    { id: "", name: name || "", en: "", part: UI.pickPart || UI.exPart || "chest", type: "wr", origType: "", hidden: false, builtin: false, rest: null, inc: null };
+  UI.exDraft = x ? { id: x.id, name: x.name, en: x.en, part: x.part, type: x.type, origType: x.type, hidden: x.hidden, builtin: x.builtin, rest: x.rest, inc: x.inc, note: x.note } :
+    { id: "", name: name || "", en: "", part: UI.pickPart || UI.exPart || "chest", type: "wr", origType: "", hidden: false, builtin: false, rest: null, inc: null, note: "" };
   UI.exErr = ""; UI.exFrom = from || ""; UI.view = "exform"; UI.snap = exSig(); UI.listY = window.scrollY;
   render(); window.scrollTo(0, 0);
 }
@@ -1877,9 +1886,9 @@ function saveEx(){
   let exs, id = d.id;
   if(id){
     const used = usage(id);
-    exs = S.exercises.map(x => x.id === id ? { ...x, name, en: str(d.en, 80), part: d.part, ord: d.part === x.part ? x.ord : null, type: used ? x.type : d.type, hidden: !!d.hidden, rest, inc, updated: now } : x);
+    exs = S.exercises.map(x => x.id === id ? { ...x, name, en: str(d.en, 80), part: d.part, ord: d.part === x.part ? x.ord : null, type: used ? x.type : d.type, hidden: !!d.hidden, rest, inc, note: str(d.note, 200), updated: now } : x);
   } else {
-    const x = normalizeExercise({ name, en: d.en, part: d.part, type: d.type, rest, inc, created: now, updated: now });
+    const x = normalizeExercise({ name, en: d.en, part: d.part, type: d.type, rest, inc, note: d.note, created: now, updated: now });
     id = x.id; exs = S.exercises.concat([x]);
   }
   let next = { ...S, exercises: exs }, eid = null;
@@ -2439,7 +2448,7 @@ function onInput(e){
   }
   if(t.dataset.ti != null && UI.tplDraft){ const it = UI.tplDraft.items[Number(t.dataset.ti)]; if(it) it[t.dataset.tk === "hi" ? "hi" : "lo"] = numOr(t.value, 1, 100, true); return; }
   if(t.dataset.tf === "name" && UI.tplDraft){ UI.tplDraft.name = t.value; if(UI.tplErr === "name"){ UI.tplErr = ""; t.classList.remove("err"); } return; }
-  if(t.dataset.xf && UI.exDraft && (t.dataset.xf === "name" || t.dataset.xf === "en")){
+  if(t.dataset.xf && UI.exDraft && (t.dataset.xf === "name" || t.dataset.xf === "en" || t.dataset.xf === "note")){
     UI.exDraft[t.dataset.xf] = t.value;
     if(t.dataset.xf === "name" && UI.exErr){ UI.exErr = ""; t.classList.remove("err"); }
   }
@@ -2460,6 +2469,15 @@ function onChange(e){
     const x = exMap().get(t.dataset.xr), v = REST_OPTS.includes(Number(t.value)) ? Number(t.value) : null;
     if(!x || x.rest === v) return;
     if(persist({ ...S, exercises: S.exercises.map(y => y.id === x.id ? { ...y, rest: v, updated: Date.now() } : y) })) toast(v ? `「${x.name}」組間休息 ${v} 秒` : `「${x.name}」改用預設休息時間`);
+    return;
+  }
+  if(t.dataset.xn){
+    const x = exMap().get(t.dataset.xn), v = str(t.value, 200);
+    if(!x || x.note === v) return;
+    if(persist({ ...S, exercises: S.exercises.map(y => y.id === x.id ? { ...y, note: v, updated: Date.now() } : y) })){
+      document.querySelectorAll(`[data-exnote="${cssId(x.id)}"]`).forEach(el => { el.textContent = v; el.hidden = !v; });
+      toast(v ? `已更新「${x.name}」的固定備註` : `已清除「${x.name}」的固定備註`);
+    }
     return;
   }
   if(t.dataset.ef === "memo"){

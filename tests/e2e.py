@@ -634,6 +634,53 @@ def flow_v04(browser, url, base, shots):
     ctx.close()
 
 
+def flow_v05(browser, url, base, shots):
+    """v0.5：動作的固定備註（動作表單、訓練中的「⋯」、動作頁）。"""
+    ctx = browser.new_context(viewport={"width": 390, "height": 860})
+    page = ctx.new_page()
+    errs, reqs = [], []
+    watch(page, errs, reqs, base)
+    page.goto(url)
+    page.evaluate(f"d => localStorage.setItem('{KEY}', JSON.stringify(d))", seed(6))
+    page.reload()
+    ex_of = lambda i: next(x for x in data_of(page)["exercises"] if x["id"] == i)
+    ok(not page.is_visible(".entry >> nth=0 >> .fixnote"), "沒有固定備註時不顯示")
+    # 動作頁 → 編輯 → 固定備註
+    page.click(".ename-btn >> nth=0")
+    page.click("[data-act=xp-edit]")
+    page.fill("#x-note", "座椅高度 4、握距寬一指 <b>x</b>")
+    page.click("[data-act=ex-save]")
+    ok(ex_of("b-bench").get("note") == "座椅高度 4、握距寬一指 <b>x</b>", "表單存固定備註")
+    ok(page.locator(".xhead .fixnote").count() == 1, "動作頁顯示固定備註")
+    page.click("[data-act=xp-back]")
+    ok(page.inner_text(".entry >> nth=0 >> .fixnote") == "座椅高度 4、握距寬一指 <b>x</b>", "動作卡顯示固定備註（已跳脫）")
+    check(page, "訓練（固定備註）")
+    if shots:
+        page.screenshot(path=os.path.join(shots, "v05-note.png"), full_page=False)
+    # 訓練中的「⋯」修改
+    page.click("[data-act=e-menu] >> nth=0")
+    page.fill("[data-xn=b-bench]", "座椅 5")
+    page.locator("[data-xn=b-bench]").blur()
+    page.wait_for_timeout(50)
+    ok(ex_of("b-bench").get("note") == "座椅 5", "訓練中改固定備註")
+    ok(page.inner_text(".entry >> nth=0 >> .fixnote") == "座椅 5", "動作卡跟著更新")
+    page.fill("[data-xn=b-bench]", "")
+    page.locator("[data-xn=b-bench]").blur()
+    page.wait_for_timeout(50)
+    ok(ex_of("b-bench").get("note") == "" and not page.is_visible(".entry >> nth=0 >> .fixnote"), "清空固定備註後隱藏")
+    # 下一次加入同一個動作也會顯示
+    page.fill("[data-xn=b-bench]", "記得收肩胛")
+    page.locator("[data-xn=b-bench]").blur()
+    page.click("[data-act=e-menu] >> nth=0")
+    page.click("[data-act=finish]")
+    page.click("[data-act=start]")
+    page.click("[data-act=pick-ex][data-id=b-bench]")
+    ok(page.inner_text(".entry >> nth=0 >> .fixnote") == "記得收肩胛", "新的訓練加入同一個動作也顯示")
+    ok(not errs, "v05 console：" + "; ".join(errs[:3]))
+    ok(not reqs, "v05 外部請求：" + ", ".join(reqs[:3]))
+    ctx.close()
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--full", action="store_true")
@@ -659,6 +706,7 @@ def main():
             flow_v02(b, url, base, a.shots)
             flow_v03(b, url, base, a.shots)
             flow_v04(b, url, base, a.shots)
+            flow_v05(b, url, base, a.shots)
         except Exception as e:
             fails.append(f"例外：{type(e).__name__}: {str(e)[:1500]}")
         finally:

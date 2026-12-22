@@ -333,3 +333,19 @@ const T4 = suite("store-v04");
   T4.eq(run("normalizeExercise({ name: 'x', ord: -3, pin: 'yes' })").ord, null, "不合法的 ord 當作沒有");
 }
 T4.done();
+
+
+// ===== v0.5 =====
+const T5 = suite("store-v05");
+{
+  const { run, ctx } = load();
+  run("S = migrate(" + JSON.stringify(sample()) + ").data");
+  T5.eq(run("S.exercises.find(x => x.id === 'b-bench').note"), "", "升級後固定備註是空字串");
+  T5.eq(run("normalizeExercise({ name: 'x', note: 'a'.repeat(300) }).note.length"), 200, "固定備註最多 200 字");
+  T5.eq(run("normalizeExercise({ name: 'x', note: { bad: 1 } }).note"), "", "不合法的備註當空白");
+  run("S = { ...S, exercises: S.exercises.map(x => x.id === 'b-bench' ? { ...x, note: '座椅 4', updated: 5 } : x) }");
+  ctx.TEXT = run("JSON.stringify(store.exportAll(S))");
+  T5.eq(run("mergeData(freshData(), store.importAll(TEXT), 'replace').data.exercises.find(x => x.id === 'b-bench').note"), "座椅 4", "固定備註匯出→匯入");
+  T5.ok(run("JSON.stringify(Object.keys(builtinEx(BUILTIN[0]))) === JSON.stringify(Object.keys(normalizeExercise({ name: 'x' })))"), "builtinEx 與 normalizeExercise 欄位順序一致");
+}
+T5.done();
