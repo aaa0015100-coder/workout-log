@@ -164,3 +164,69 @@ function sample(){
   T.eq(run("weekStart('2026-11-30')"), "2026-11-30", "週一本身");
 }
 T.done();
+
+// ===== v0.2 =====
+const T2 = suite("store-v02");
+{
+  const { run, ctx } = load();
+  // schema 1 → 2
+  run("S = migrate(" + JSON.stringify(sample()) + ").data");
+  T2.eq(run("S.schema"), 2, "升級後 schema 2");
+  T2.eq(run("S.templates"), [], "舊資料沒有範本");
+  T2.eq(run("[S.settings.restOn, S.settings.restSec, S.settings.restLoud]"), [true, 90, false], "休息計時預設值");
+  T2.eq(run("S.exercises.find(x => x.id === 'b-bench').rest"), null, "動作休息秒數預設空白");
+  T2.eq(run("normalizeSettings({ restSec: 7, restOn: false, restLoud: true })"), { unit: "kg", step: 2.5, lastBackup: 0, restOn: false, restSec: 90, restLoud: true }, "不合法的休息秒數改回 90");
+  // 範本正規化
+  const t = run("normalizeTemplate({ name: '', items: [{ exId: 'b-bench', sets: 99 }, { exId: 'b-bench', sets: 2 }, { exId: 'b-squat' }, null, { sets: 3 }] })");
+  T2.eq([t.name, t.items], ["未命名範本", [{ exId: "b-bench", sets: 3 }, { exId: "b-squat", sets: 3 }]], "範本正規化（重複動作、超出範圍的組數、缺 exId）");
+  T2.eq(run("cleanTemplates([normalizeTemplate({ id: 't', name: 'x', items: [{ exId: 'nope' }, { exId: 'b-dip', sets: 2 }] })], new Set(S.exercises.map(x => x.id)))[0].items"), [{ exId: "b-dip", sets: 2 }], "範本移除不存在的動作");
+  // Epley
+  T2.ok(Math.abs(run("e1rm(100, 5)") - 116.6667) < 0.001, "Epley 100×5");
+  T2.eq(run("e1rm(100, 1)"), 100, "1 下等於重量");
+  T2.eq(run("e1rm(100, 13)"), null, "超過 12 下不估算");
+  T2.eq(run("e1rm(0, 5)"), null, "沒有重量不估算");
+  // 趨勢序列
+  const ser = run("exSeries('b-bench')");
+  T2.eq(ser.length, 1, "臥推一個點");
+  T2.eq([ser[0].maxW, ser[0].vol, Math.round(ser[0].e1rm * 100) / 100], [80, 800, 93.33], "點的數值不含熱身");
+  T2.eq(run("exSeries('b-treadmill')[0].pace"), 1200 / 3.2, "配速＝秒／公里");
+  T2.eq(run("exSeries('b-pullup')[0].maxR"), 8, "自體重最多次數");
+  // PR
+  run("var w9 = normalizeWorkout({ id: 'w9', date: '2026-11-10', created: 9000, entries: [{ id: 'e', exId: 'b-bench', sets: [{ id: 'a', w: 80, r: 5, done: true }, { id: 'b', w: 82.5, r: 5, done: true }, { id: 'c', w: 82.5, r: 5, done: true }, { id: 'd', w: 100, r: 1, kind: 'w', done: true }, { id: 'f', w: 75, r: 10, done: true }, { id: 'g', w: 90, r: 3, done: false }] }, { id: 'e2', exId: 'b-squat', sets: [{ id: 'h', w: 100, r: 5, done: true }] }] }); S = { ...S, workouts: S.workouts.concat([w9]) };");
+  T2.eq([...run("prSets(S.workouts.find(w => w.id === 'w9'), 'b-bench')")], ["b", "f"], "PR：超過最大重量或估算 1RM，熱身與未完成不算，同重量只標第一組");
+  T2.eq([...run("prSets(S.workouts.find(w => w.id === 'w9'), 'b-squat')")], [], "第一次做的動作不標 PR");
+  T2.eq([...run("prSets(S.workouts.find(w => w.id === 'w1'), 'b-bench')")], [], "最早一次不標 PR");
+  // 新訓練：從範本、再做一次
+  const items = run("itemsFromWorkout(S.workouts.find(w => w.id === 'w9'))");
+  T2.eq(items, [{ exId: "b-bench", sets: 5 }, { exId: "b-squat", sets: 1 }], "再做一次帶入動作與正式組數（不含熱身）");
+  run("var nw = newWorkoutFrom(S, [{ exId: 'b-bench', sets: 4 }, { exId: 'gone', sets: 3 }, { exId: 'b-plank', sets: 2 }], new Date(2026, 11, 22, 10).getTime())");
+  T2.eq(run("nw.data.active === nw.wid"), true, "新訓練設為進行中");
+  T2.eq(run("nw.data.workouts.find(w => w.id === nw.wid).entries.map(e => [e.exId, e.sets.length])"), [["b-bench", 4], ["b-plank", 2]], "範本的動作與組數，不存在的動作略過");
+  T2.eq(run("nw.data.workouts.find(w => w.id === nw.wid).date"), "2026-12-22", "新訓練日期用本地時間");
+  T2.eq(run("tplNameFor([{ exId: 'b-bench' }, { exId: 'b-dip' }, { exId: 'b-ohp' }, { exId: 'b-squat' }, { exId: 'b-curl' }])"), "胸＋肩＋腿", "範本預設名稱用部位");
+  // 被範本用到的動作不能刪
+  run("S = { ...S, templates: [normalizeTemplate({ id: 'tp', name: 'x', items: [{ exId: 'c-1' }] })] }");
+  T2.ok(run("referenced('c-1')") === true, "範本用到的動作算有引用");
+  // 範本的匯出匯入與合併
+  run("S = { ...S, templates: [normalizeTemplate({ id: 'tp', name: '推', items: [{ exId: 'c-1', sets: 4 }], created: 1, updated: 5 })] }");
+  ctx.TEXT = run("JSON.stringify(store.exportAll(S))");
+  run("var imp = store.importAll(TEXT)");
+  T2.eq(run("mergeData(freshData(), imp, 'replace').data.templates"), run("S.templates"), "取代後範本相同");
+  const inc = { app: "workout-log", schema: 2, exercises: [{ id: "c-x", name: "自訂推", type: "wr", part: "chest" }], workouts: [],
+    templates: [{ id: "tp", name: "推（新）", items: [{ exId: "c-1", sets: 5 }], created: 1, updated: 9 }, { id: "tq", name: "另一個", items: [{ exId: "c-x", sets: 2 }, { exId: "zzz", sets: 2 }], created: 1, updated: 1 }] };
+  ctx.TEXT = JSON.stringify(inc);
+  const r = run("mergeData(S, store.importAll(TEXT), 'merge')");
+  T2.eq(r.tAdded, 1, "合併新增範本數");
+  T2.eq(r.data.templates.find(t => t.id === "tp").name, "推（新）", "範本較新的覆蓋");
+  T2.eq(r.data.templates.find(t => t.id === "tq").items, [{ exId: "c-1", sets: 2 }], "合併時同名動作對應、不存在的動作移除");
+  ctx.TEXT = JSON.stringify({ app: "workout-log", schema: 2, templates: [] });
+  T2.ok(!run("store.importAll(TEXT)").error, "只有範本的檔案也能匯入");
+  // 座標刻度
+  const tk = run("niceTicks(61.3, 95.5, 3)");
+  T2.ok(tk.lo <= 61.3 && tk.hi >= 95.5 && tk.ticks.length >= 3 && tk.ticks.length <= 6, "刻度涵蓋範圍：" + JSON.stringify(tk));
+  const tk2 = run("niceTicks(8, 8, 3, true)");
+  T2.ok(tk2.lo <= 8 && tk2.hi >= 8 && tk2.ticks.every(v => Number.isInteger(v)), "次數刻度為整數：" + JSON.stringify(tk2));
+  T2.eq(run("addMonths('2026-03-31', -1)"), "2026-02-28", "月份往前不跑到下個月");
+  T2.eq(run("addMonths('2026-12-22', -6)"), "2026-06-22", "6 個月前");
+}
+T2.done();

@@ -18,7 +18,8 @@ function randData(exIds){
     start: pickOne(NUMS), end: pickOne(NUMS), memo: pickOne(WEIRD), created: pickOne(NUMS), updated: pickOne(NUMS),
     entries: pickOne([null, "x", Array.from({ length: Math.floor(rnd() * 6) }, () => ({ id: pickOne([undefined, "e" + Math.floor(rnd() * 9)]), exId: pickOne(ids), assist: pickOne([true, false]), memo: pickOne(WEIRD), sets: pickOne([null, Array.from({ length: Math.floor(rnd() * 7) }, randSet)]) }))])
   }));
-  return { schema: pickOne([1, undefined, "1"]), exercises: pickOne([exercises, null, "x"]), workouts: pickOne([workouts, workouts, null]), active: pickOne(["w0", "w1", null, 5]), settings: pickOne([{ unit: pickOne(["kg", "lb", "st"]), step: pickOne([2.5, 5, 3, "x"]), lastBackup: pickOne(NUMS) }, null, "x"]) };
+  const templates = Array.from({ length: Math.floor(rnd() * 4) }, (_, i) => ({ id: pickOne(["t" + i, undefined]), name: pickOne(WEIRD), items: pickOne([null, Array.from({ length: Math.floor(rnd() * 6) }, () => ({ exId: pickOne(ids), sets: pickOne(NUMS) }))]), created: pickOne(NUMS), updated: pickOne(NUMS) }));
+  return { schema: pickOne([1, 2, undefined, "1"]), templates: pickOne([templates, templates, null, "x"]), exercises: pickOne([exercises, null, "x"]), workouts: pickOne([workouts, workouts, null]), active: pickOne(["w0", "w1", null, 5]), settings: pickOne([{ unit: pickOne(["kg", "lb", "st"]), step: pickOne([2.5, 5, 3, "x"]), lastBackup: pickOne(NUMS) }, null, "x"]) };
 }
 
 const BAD = /undefined|NaN|\[object Object\]|\bnull\b/;
@@ -51,6 +52,31 @@ for(let k = 0; k < 300; k++){
       run(`if(w && w.entries[0]){ var r2 = finishWorkout(S, w.id, Date.now()); var r3 = addEntry(S, w.id, "b-squat"); }`);
     }catch(e){ T.ok(false, `#${k} workout ${id} 拋錯：${e.message}`); }
   });
+  // 動作頁（趨勢圖）：每種指標、範圍、選點
+  try{
+    const cands = run("S.exercises.filter(x => exSeries(x.id).length).map(x => x.id).slice(0, 4).concat(['b-plank', 'b-treadmill', 'b-pullup', 'c0'])");
+    for(const id of cands){
+      for(const rg of ["3m", "all"]){
+        run(`UI.view = "expage"; UI.exFrom = "list"; UI.exId = ${JSON.stringify(id)}; UI.exRange = "${rg}"; UI.ptSel = ${pickOne(["null", "0", "999", "-3"])}; UI.chartW = ${pickOne([240, 340, 700])};`);
+        const ms = run(`(METRICS[(exMap().get(${JSON.stringify(id)}) || {}).type] || []).map(m => m[0])`);
+        for(const m of ms.length ? ms : [""]){ run(`UI.exMetric = "${m}";`); outs.push([`renderExPage ${id} ${m} ${rg}`, run("renderMain()")]); }
+      }
+    }
+    run(`UI.view = "main"; UI.exId = null;`);
+  }catch(e){ T.ok(false, `#${k} expage 拋錯：${e.message}`); }
+  // 範本編輯、休息計時列
+  try{
+    run(`UI.tplDraft = { id: ${JSON.stringify(pickOne(["", "t1"]))}, name: ${JSON.stringify(pickOne(["", "推日", "<b>x</b>"]))}, items: S.exercises.slice(0, ${Math.floor(rnd() * 5)}).map((x, i) => ({ exId: x.id, sets: 1 + i })) }; UI.tplErr = ${JSON.stringify(pickOne(["", "name", "items"]))}; UI.view = "tpl";`);
+    outs.push(["renderTpl", run("renderMain()")]);
+    run(`UI.view = "pick"; UI.pickFor = "tpl";`);
+    outs.push(["renderPick(tpl)", run("renderMain()")]);
+    run(`UI.view = "main"; UI.pickFor = ""; UI.tplDraft = null; UI.tab = "train"; S = { ...S, active: null };`);
+    outs.push(["renderStart(templates)", run("renderMain()")]);
+    run(`UI.rest = { end: Date.now() + 5000, total: ${pickOne([30, 90, 300])}, name: ${JSON.stringify(pickOne(["", "臥推", "<i>"]))}, fired: false };`);
+    outs.push(["renderRestBar", run("renderRestBar()")]);
+    run(`UI.rest = null;`);
+    run(`for(const t of S.templates) newWorkoutFrom(S, t.items, Date.now()); for(const w of S.workouts.slice(0, 3)) itemsFromWorkout(w);`);
+  }catch(e){ T.ok(false, `#${k} tpl/rest 拋錯：${e.message}`); }
   // 動作表單
   try{
     run(`var x = S.exercises[${Math.floor(rnd() * 5)}]; UI.exDraft = { id: x.id, name: x.name, en: x.en, part: x.part, type: x.type, origType: x.type, hidden: x.hidden, builtin: x.builtin }; UI.view = "exform"; UI.exErr = ${JSON.stringify(pickOne(["", "<b>錯</b>"]))};`);
@@ -81,6 +107,8 @@ for(let k = 0; k < 300; k++){
   const t0 = Date.now();
   run(`UI.tab = "history"; UI.view = "main"; UI.hQ = ""; UI.hPart = ""; renderMain(); UI.hQ = "深蹲"; renderHistList(); UI.tab = "ex"; renderMain(); UI.tab = "train"; UI.view = "main"; renderMain();`);
   run(`S = { ...S, active: "big599" }; UI.tab = "train"; renderMain(); UI.view = "pick"; renderMain();`);
+  run(`UI.view = "expage"; UI.exFrom = "list"; UI.exRange = "all"; UI.exMetric = "e1rm"; for(const b of BUILTIN.slice(0, 10)){ UI.exId = "b-" + b[0]; renderMain(); } UI.view = "main"; UI.exId = null;`);
+  run(`UI.tab = "train"; S = { ...S, active: "big599" }; var bw = S.workouts.find(w => w.id === "big599"); bw.entries.forEach(e => prSets(bw, e.exId));`);
   const dt = Date.now() - t0;
   T.ok(dt < 1500, `600 次訓練 render 太慢：${dt} ms`);
   T.ok(run("JSON.stringify(S).length") < 4_000_000, "600 次訓練資料超過 4MB");

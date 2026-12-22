@@ -41,13 +41,13 @@ const allowed = ["workout-log-data", "workout-log-theme", "workout-log-data-bad"
 T.ok(keys.every(k => allowed.includes(k)), "未允許的儲存鍵：" + keys.filter(k => !allowed.includes(k)).join(", "));
 
 // 5. 使用者文字插入 HTML 都經過 esc()
-const risky = /\$\{(?![^}]*\b(?:esc|shortDate|dateLabel)\()[^}]*\b(?:w|e|e0|x|ex|d|s|imp|dup|r|UI)\.(name|en|memo|id|exId|date|pickQ|hQ|exQ|exErr)\b[^}]*\}/g;
+const risky = /\$\{(?![^}]*\b(?:esc|shortDate|dateLabel)\()[^}]*\b(?:w|e|e0|x|ex|d|s|t|p|it|imp|dup|r|UI)\.(name|en|memo|id|wid|exId|date|pickQ|hQ|exQ|exErr)\b[^}]*\}/g;
 // toast() 與 UI.exErr 會在顯示時經過 esc()；欄位只當條件或函式參數（後面接 ? 或 )）的不算
 const bad = (js.split("\n").filter(l => !/toast\(|persistUndoable\(|UI\.exErr = /.test(l)).join("\n").match(risky) || [])
   .filter(m => !/\.trim\(\)|[!=]==|\.get\(/.test(m))
-  .filter(m => !/^\$\{[^}]*?\b\w+\.(?:name|en|memo|id|exId|date|pickQ|hQ|exQ|exErr)\b\s*(?:\)|\?)/.test(m));
+  .filter(m => !/^\$\{[^}]*?\b\w+\.(?:name|en|memo|id|wid|exId|date|pickQ|hQ|exQ|exErr)\b\s*(?:\)|\?)/.test(m));
 T.ok(!bad.length, "未跳脫的使用者文字：" + bad.join(" | "));
-T.ok(!/\.innerHTML\s*=\s*(?![\s]|renderTabs\(\)|renderMain\(\)|render\w+List\(\)|target\[1\]\(\)|esc\()/.test(js), "innerHTML 指派了未經 render／esc 的內容");
+T.ok(!/\.innerHTML\s*=\s*(?![\s]|render\w*\(|target\[1\]\(\)|esc\()/.test(js), "innerHTML 指派了未經 render／esc 的內容");
 
 // 6. 版本常數格式、外層
 T.ok(/const APP_VERSION = "\d+\.\d+";/.test(js) && /const UPDATED = "\d{4}-\d{2}-\d{2}";/.test(js), "APP_VERSION／UPDATED 格式");
