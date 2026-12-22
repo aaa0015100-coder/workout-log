@@ -16,10 +16,11 @@ function randData(exIds){
   const workouts = Array.from({ length: Math.floor(rnd() * 25) }, (_, i) => ({
     id: pickOne(["w" + i, undefined, "w0"]), date: pickOne(["2026-11-0" + (1 + (i % 9)), "2026-13-01", "", null, "2026-12-04", 5]),
     start: pickOne(NUMS), end: pickOne(NUMS), memo: pickOne(WEIRD), created: pickOne(NUMS), updated: pickOne(NUMS),
-    entries: pickOne([null, "x", Array.from({ length: Math.floor(rnd() * 6) }, () => ({ id: pickOne([undefined, "e" + Math.floor(rnd() * 9)]), exId: pickOne(ids), assist: pickOne([true, false]), memo: pickOne(WEIRD), sets: pickOne([null, Array.from({ length: Math.floor(rnd() * 7) }, randSet)]) }))])
+    entries: pickOne([null, "x", Array.from({ length: Math.floor(rnd() * 6) }, () => ({ id: pickOne([undefined, "e" + Math.floor(rnd() * 9)]), exId: pickOne(ids), assist: pickOne([true, false]), memo: pickOne(WEIRD), target: pickOne([null, undefined, { lo: 8, hi: 12 }, { lo: pickOne(NUMS), hi: pickOne(NUMS) }, "x"]), sets: pickOne([null, Array.from({ length: Math.floor(rnd() * 7) }, randSet)]) }))])
   }));
-  const templates = Array.from({ length: Math.floor(rnd() * 4) }, (_, i) => ({ id: pickOne(["t" + i, undefined]), name: pickOne(WEIRD), items: pickOne([null, Array.from({ length: Math.floor(rnd() * 6) }, () => ({ exId: pickOne(ids), sets: pickOne(NUMS) }))]), created: pickOne(NUMS), updated: pickOne(NUMS) }));
-  return { schema: pickOne([1, 2, undefined, "1"]), templates: pickOne([templates, templates, null, "x"]), exercises: pickOne([exercises, null, "x"]), workouts: pickOne([workouts, workouts, null]), active: pickOne(["w0", "w1", null, 5]), settings: pickOne([{ unit: pickOne(["kg", "lb", "st"]), step: pickOne([2.5, 5, 3, "x"]), lastBackup: pickOne(NUMS) }, null, "x"]) };
+  const templates = Array.from({ length: Math.floor(rnd() * 4) }, (_, i) => ({ id: pickOne(["t" + i, undefined]), name: pickOne(WEIRD), items: pickOne([null, Array.from({ length: Math.floor(rnd() * 6) }, () => ({ exId: pickOne(ids), sets: pickOne(NUMS), lo: pickOne(NUMS), hi: pickOne(NUMS) }))]), created: pickOne(NUMS), updated: pickOne(NUMS) }));
+  const bodyweights = Array.from({ length: Math.floor(rnd() * 12) }, (_, i) => ({ date: pickOne(["2026-12-0" + (1 + (i % 9)), "2026-11-15", "bad", null]), w: pickOne([70, 72.5, "71", -1, null, 1e6, 65.25]), updated: pickOne(NUMS) }));
+  return { schema: pickOne([1, 2, 3, undefined, "1"]), bodyweights: pickOne([bodyweights, bodyweights, null, "x"]), templates: pickOne([templates, templates, null, "x"]), exercises: pickOne([exercises, null, "x"]), workouts: pickOne([workouts, workouts, null]), active: pickOne(["w0", "w1", null, 5]), settings: pickOne([{ unit: pickOne(["kg", "lb", "st"]), step: pickOne([2.5, 5, 3, "x"]), lastBackup: pickOne(NUMS) }, null, "x"]) };
 }
 
 const BAD = /undefined|NaN|\[object Object\]|\bnull\b/;
@@ -77,6 +78,17 @@ for(let k = 0; k < 300; k++){
     run(`UI.rest = null;`);
     run(`for(const t of S.templates) newWorkoutFrom(S, t.items, Date.now()); for(const w of S.workouts.slice(0, 3)) itemsFromWorkout(w);`);
   }catch(e){ T.ok(false, `#${k} tpl/rest 拋錯：${e.message}`); }
+  // 統計分頁、歷史月曆
+  try{
+    run(`UI.view = "main"; UI.tab = "stats"; UI.wkOff = ${pickOne([0, -1, -5])}; UI.moYm = ${JSON.stringify(pickOne(["", "2026-11", "2026-12", "2020-01"]))}; UI.bwRange = "${pickOne(["3m", "all"])}"; UI.bwSel = ${pickOne(["null", "0", "99"])}; UI.chartW = ${pickOne([240, 340])};`);
+    outs.push(["renderStatsPage", run("renderMain()")]);
+    run(`UI.tab = "history"; UI.hView = "cal"; UI.calYm = ${JSON.stringify(pickOne(["", "2026-11", "2026-12"]))}; UI.calDay = ${JSON.stringify(pickOne(["", "2026-12-04", "2026-11-03"]))};`);
+    outs.push(["renderHistCal", run("renderMain()")]);
+    run(`UI.hView = "list"; UI.tab = "train";`);
+    run(`for(const w of S.workouts.slice(0, 5)) for(const e of w.entries){ suggest(w, e); const l = lastPerf(e.exId, w), g = suggest(w, e); e.sets.forEach((x, i) => placeholderFor(e, x, i, l, g)); }`);
+    for(const id of ["b-pullup", "b-dip"]){ run(`UI.view = "expage"; UI.exFrom = "list"; UI.exId = "${id}"; UI.exMetric = "load"; UI.exRange = "all";`); outs.push([`renderExPage ${id} load`, run("renderMain()")]); }
+    run(`UI.view = "main"; UI.exId = null;`);
+  }catch(e){ T.ok(false, `#${k} stats/cal 拋錯：${e.message}`); }
   // 動作表單
   try{
     run(`var x = S.exercises[${Math.floor(rnd() * 5)}]; UI.exDraft = { id: x.id, name: x.name, en: x.en, part: x.part, type: x.type, origType: x.type, hidden: x.hidden, builtin: x.builtin }; UI.view = "exform"; UI.exErr = ${JSON.stringify(pickOne(["", "<b>錯</b>"]))};`);
@@ -109,6 +121,8 @@ for(let k = 0; k < 300; k++){
   run(`S = { ...S, active: "big599" }; UI.tab = "train"; renderMain(); UI.view = "pick"; renderMain();`);
   run(`UI.view = "expage"; UI.exFrom = "list"; UI.exRange = "all"; UI.exMetric = "e1rm"; for(const b of BUILTIN.slice(0, 10)){ UI.exId = "b-" + b[0]; renderMain(); } UI.view = "main"; UI.exId = null;`);
   run(`UI.tab = "train"; S = { ...S, active: "big599" }; var bw = S.workouts.find(w => w.id === "big599"); bw.entries.forEach(e => prSets(bw, e.exId));`);
+  run(`S = { ...S, bodyweights: dedupeBW(Array.from({ length: 400 }, (_, i) => ({ date: ymd(new Date(2024, 0, 1 + i * 2)), w: 70 + (i % 9) * 0.4, updated: 1 }))) }; UI.view = "main"; UI.tab = "stats"; UI.moYm = "2025-06"; renderMain(); UI.tab = "history"; UI.hView = "cal"; UI.calYm = "2025-06"; renderMain(); UI.hView = "list";`);
+  run(`var bw2 = S.workouts.find(w => w.id === "big599"); bw2.entries.forEach(e => { e.target = { lo: 8, hi: 12 }; suggest(bw2, e); });`);
   const dt = Date.now() - t0;
   T.ok(dt < 1500, `600 次訓練 render 太慢：${dt} ms`);
   T.ok(run("JSON.stringify(S).length") < 4_000_000, "600 次訓練資料超過 4MB");

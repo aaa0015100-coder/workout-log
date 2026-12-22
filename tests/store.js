@@ -171,15 +171,15 @@ const T2 = suite("store-v02");
   const { run, ctx } = load();
   // schema 1 → 2
   run("S = migrate(" + JSON.stringify(sample()) + ").data");
-  T2.eq(run("S.schema"), 2, "升級後 schema 2");
+  T2.eq(run("S.schema"), 3, "升級後 schema 3");
   T2.eq(run("S.templates"), [], "舊資料沒有範本");
   T2.eq(run("[S.settings.restOn, S.settings.restSec, S.settings.restLoud]"), [true, 90, false], "休息計時預設值");
   T2.eq(run("S.exercises.find(x => x.id === 'b-bench').rest"), null, "動作休息秒數預設空白");
   T2.eq(run("normalizeSettings({ restSec: 7, restOn: false, restLoud: true })"), { unit: "kg", step: 2.5, lastBackup: 0, restOn: false, restSec: 90, restLoud: true }, "不合法的休息秒數改回 90");
   // 範本正規化
   const t = run("normalizeTemplate({ name: '', items: [{ exId: 'b-bench', sets: 99 }, { exId: 'b-bench', sets: 2 }, { exId: 'b-squat' }, null, { sets: 3 }] })");
-  T2.eq([t.name, t.items], ["未命名範本", [{ exId: "b-bench", sets: 3 }, { exId: "b-squat", sets: 3 }]], "範本正規化（重複動作、超出範圍的組數、缺 exId）");
-  T2.eq(run("cleanTemplates([normalizeTemplate({ id: 't', name: 'x', items: [{ exId: 'nope' }, { exId: 'b-dip', sets: 2 }] })], new Set(S.exercises.map(x => x.id)))[0].items"), [{ exId: "b-dip", sets: 2 }], "範本移除不存在的動作");
+  T2.eq([t.name, t.items], ["未命名範本", [{ exId: "b-bench", sets: 3, lo: null, hi: null }, { exId: "b-squat", sets: 3, lo: null, hi: null }]], "範本正規化（重複動作、超出範圍的組數、缺 exId）");
+  T2.eq(run("cleanTemplates([normalizeTemplate({ id: 't', name: 'x', items: [{ exId: 'nope' }, { exId: 'b-dip', sets: 2 }] })], new Set(S.exercises.map(x => x.id)))[0].items"), [{ exId: "b-dip", sets: 2, lo: null, hi: null }], "範本移除不存在的動作");
   // Epley
   T2.ok(Math.abs(run("e1rm(100, 5)") - 116.6667) < 0.001, "Epley 100×5");
   T2.eq(run("e1rm(100, 1)"), 100, "1 下等於重量");
@@ -198,7 +198,7 @@ const T2 = suite("store-v02");
   T2.eq([...run("prSets(S.workouts.find(w => w.id === 'w1'), 'b-bench')")], [], "最早一次不標 PR");
   // 新訓練：從範本、再做一次
   const items = run("itemsFromWorkout(S.workouts.find(w => w.id === 'w9'))");
-  T2.eq(items, [{ exId: "b-bench", sets: 5 }, { exId: "b-squat", sets: 1 }], "再做一次帶入動作與正式組數（不含熱身）");
+  T2.eq(items, [{ exId: "b-bench", sets: 5, lo: null, hi: null }, { exId: "b-squat", sets: 1, lo: null, hi: null }], "再做一次帶入動作與正式組數（不含熱身）");
   run("var nw = newWorkoutFrom(S, [{ exId: 'b-bench', sets: 4 }, { exId: 'gone', sets: 3 }, { exId: 'b-plank', sets: 2 }], new Date(2026, 11, 22, 10).getTime())");
   T2.eq(run("nw.data.active === nw.wid"), true, "新訓練設為進行中");
   T2.eq(run("nw.data.workouts.find(w => w.id === nw.wid).entries.map(e => [e.exId, e.sets.length])"), [["b-bench", 4], ["b-plank", 2]], "範本的動作與組數，不存在的動作略過");
@@ -218,7 +218,7 @@ const T2 = suite("store-v02");
   const r = run("mergeData(S, store.importAll(TEXT), 'merge')");
   T2.eq(r.tAdded, 1, "合併新增範本數");
   T2.eq(r.data.templates.find(t => t.id === "tp").name, "推（新）", "範本較新的覆蓋");
-  T2.eq(r.data.templates.find(t => t.id === "tq").items, [{ exId: "c-1", sets: 2 }], "合併時同名動作對應、不存在的動作移除");
+  T2.eq(r.data.templates.find(t => t.id === "tq").items, [{ exId: "c-1", sets: 2, lo: null, hi: null }], "合併時同名動作對應、不存在的動作移除");
   ctx.TEXT = JSON.stringify({ app: "workout-log", schema: 2, templates: [] });
   T2.ok(!run("store.importAll(TEXT)").error, "只有範本的檔案也能匯入");
   // 座標刻度
@@ -230,3 +230,73 @@ const T2 = suite("store-v02");
   T2.eq(run("addMonths('2026-12-22', -6)"), "2026-06-22", "6 個月前");
 }
 T2.done();
+
+
+// ===== v0.3 =====
+const T3 = suite("store-v03");
+{
+  const { run, ctx } = load();
+  run("S = migrate(" + JSON.stringify(sample()) + ").data");
+  T3.eq(run("S.bodyweights"), [], "升級後沒有體重紀錄");
+  T3.eq(run("S.workouts[0].entries[0].target"), null, "舊的動作沒有目標");
+  T3.eq(run("S.exercises.find(x => x.id === 'b-bench').inc"), null, "加重幅度預設空白");
+  // 目標次數
+  T3.eq(run("normTarget({ lo: 12, hi: 8 })"), { lo: 8, hi: 12 }, "上下限顛倒會對調");
+  T3.eq(run("normTarget({ lo: '5' })"), { lo: 5, hi: 5 }, "只填一個數字");
+  T3.eq(run("normTarget({ lo: 'abc', hi: '' })"), null, "不合法就是沒有目標");
+  T3.eq(run("normTarget({ lo: 0, hi: 200 })"), null, "超出 1–100 不算");
+  T3.eq(run("targetText({ lo: 8, hi: 12 })") + "|" + run("targetText({ lo: 5, hi: 5 })"), "8–12|5", "目標文字");
+  // 進步建議：三次臥推，目標 8–12
+  const mk = (id, date, sets) => ({ id, date, created: Date.parse(date), entries: [{ id: id + "e", exId: "b-bench", target: { lo: 8, hi: 12 }, sets: sets.map(([w, r, kind]) => ({ w, r, kind: kind || "n", done: true })) }] });
+  const base = { schema: 3, workouts: [], settings: { unit: "kg", step: 2.5 } };
+  const sugOf = (ws, cur) => { ctx.D = { ...base, workouts: ws.concat([cur]) }; run("S = migrate(D).data"); return run(`suggest(S.workouts.find(w => w.id === "${cur.id}"), S.workouts.find(w => w.id === "${cur.id}").entries[0])`); };
+  const now = mk("c", "2026-12-20", []);
+  let g = sugOf([mk("a", "2026-12-10", [[40, 10, "w"], [60, 12], [60, 12], [60, 12], [50, 8]])], now);
+  T3.eq([g.kind, g.w], ["up", 62.5], "每組都做到上限 → 加重（熱身與較輕的組不算）");
+  g = sugOf([mk("a", "2026-12-10", [[60, 12], [60, 10], [60, 9]])], now);
+  T3.eq([g.kind, g.w], ["keep", 60], "沒全部做到上限 → 維持");
+  g = sugOf([mk("a", "2026-12-08", [[60, 7], [60, 6]]), mk("b", "2026-12-10", [[60, 8], [60, 7]])], now);
+  T3.eq([g.kind, g.w], ["down", 55], "連續 2 次沒做到下限 → 減重約 10%");
+  g = sugOf([mk("b", "2026-12-10", [[60, 8], [60, 7]])], now);
+  T3.eq(g.kind, "keep", "只有一次沒做到下限 → 維持");
+  g = sugOf([], now);
+  T3.eq(g, null, "沒有紀錄不給建議");
+  ctx.D = { ...base, exercises: [{ id: "b-bench", name: "槓鈴臥推", type: "wr", part: "chest", builtin: true, inc: 5, created: 0, updated: 1 }], workouts: [mk("a", "2026-12-10", [[60, 12], [60, 12]]), now] };
+  run("S = migrate(D).data");
+  T3.eq(run("suggest(S.workouts.find(w => w.id === 'c'), S.workouts.find(w => w.id === 'c').entries[0]).w"), 65, "動作自己的加重幅度");
+  run("var cw = S.workouts.find(w => w.id === 'c'), ce = { ...cw.entries[0], sets: [{ id: 'x', kind: 'n', w: null, r: null }, { id: 'y', kind: 'w', w: null, r: null }] }");
+  const ph0 = run("placeholderFor(ce, ce.sets[0], 0, lastPerf('b-bench', cw), suggest(cw, ce))");
+  T3.eq([ph0.w, ph0.r], [65, 8], "建議值當提示：加重後次數回到下限");
+  T3.eq(run("placeholderFor(ce, ce.sets[1], 1, lastPerf('b-bench', cw), suggest(cw, ce)).w"), 60, "熱身組的提示不用建議值");
+  // 目標沿用與範本帶入
+  run("var nw = newWorkoutFrom(S, [{ exId: 'b-bench', sets: 3, lo: 5, hi: 5 }, { exId: 'b-squat', sets: 2 }], Date.now())");
+  T3.eq(run("nw.data.workouts.find(w => w.id === nw.wid).entries.map(e => e.target)"), [{ lo: 5, hi: 5 }, null], "範本的目標帶進訓練");
+  run("S = migrate(D).data; S = { ...S, workouts: S.workouts.concat([normalizeWorkout({ id: 'z', date: '2026-12-21', created: Date.parse('2026-12-21') })]) }; var r = addEntry(S, 'z', 'b-bench')");
+  T3.eq(run("r.data.workouts.find(w => w.id === 'z').entries[0].target"), { lo: 8, hi: 12 }, "沒用範本時沿用上次的目標");
+  T3.eq(run("itemsFromWorkout(S.workouts.find(w => w.id === 'a'))"), [{ exId: "b-bench", sets: 2, lo: 8, hi: 12 }], "再做一次／存成範本帶入目標");
+  // 體重
+  T3.eq(run("dedupeBW([normalizeBW({ date: '2026-12-02', w: 70, updated: 1 }), normalizeBW({ date: '2026-12-01', w: 71, updated: 1 }), normalizeBW({ date: '2026-12-02', w: 69, updated: 5 }), normalizeBW({ date: 'x', w: 70 }), normalizeBW({ date: '2026-12-03', w: 5 })]).map(b => [b.date, b.w])"), [["2026-12-01", 71], ["2026-12-02", 69]], "體重一天一筆、較新的覆蓋、不合法的略過");
+  run("S = { ...S, bodyweights: dedupeBW([{ date: '2026-12-01', w: 70, updated: 1 }, { date: '2026-12-10', w: 72, updated: 1 }]) }");
+  T3.eq([run("bwAt('2026-12-05')"), run("bwAt('2026-12-10')"), run("bwAt('2026-11-20')"), run("bwAt('2026-10-01')")], [70, 72, 70, null], "某天的體重：之前最近一筆，或 30 天內之後的第一筆");
+  T3.eq(run("upsertBW(S, '2026-12-01', null).bodyweights.map(b => b.date)"), ["2026-12-10"], "刪除體重");
+  T3.eq(run("upsertBW(S, '2026-12-05', 71.5).bodyweights.map(b => b.w)"), [70, 71.5, 72], "新增體重依日期排序");
+  ctx.TEXT = run("JSON.stringify(store.exportAll(S))");
+  T3.eq(run("mergeData(freshData(), store.importAll(TEXT), 'replace').data.bodyweights"), run("S.bodyweights"), "體重匯出→匯入相同");
+  ctx.TEXT = JSON.stringify({ app: "workout-log", schema: 3, bodyweights: [{ date: "2026-12-10", w: 73, updated: 9 }, { date: "2026-12-11", w: 74, updated: 1 }] });
+  T3.eq(run("mergeData(S, store.importAll(TEXT), 'merge').data.bodyweights.map(b => [b.date, b.w])"), [["2026-12-01", 70], ["2026-12-10", 73], ["2026-12-11", 74]], "體重合併：同一天較新的覆蓋");
+  // 統計
+  ctx.D = { schema: 3, exercises: [], settings: {}, workouts: [
+    { id: "a", date: "2026-12-14", created: 1, start: 1000, end: 3601000, entries: [{ exId: "b-bench", sets: [{ w: 40, r: 10, kind: "w" }, { w: 60, r: 8 }, { w: 60, r: 8 }] }, { exId: "b-treadmill", sets: [{ d: 3, t: 900 }] }] },
+    { id: "b", date: "2026-12-21", created: 2, entries: [{ exId: "b-squat", sets: [{ w: 100, r: 5 }, { w: 100, r: 5 }, { w: 100, r: 5 }] }, { exId: "b-bench", sets: [{ w: 62.5, r: 8 }] }] },
+    { id: "c", date: "2026-11-30", created: 0, entries: [{ exId: "b-bench", sets: [{ w: 57.5, r: 8 }] }] }
+  ] };
+  run("S = migrate(D).data");
+  T3.eq(Object.fromEntries(run("[...partSets('2026-12-15', '2026-12-21')]")), { legs: 3, chest: 1 }, "每週各部位正式組數（不含熱身、有氧）");
+  T3.eq(Object.fromEntries(run("[...partSets('2026-12-08', '2026-12-14')]")), { chest: 2 }, "上週");
+  T3.eq(Object.fromEntries(run("[...partLast('2026-12-22')]")), { legs: "2026-12-21", chest: "2026-12-21" }, "各部位上次練的日期");
+  const mr = run("monthReport('2026-12')");
+  T3.eq([mr.n, mr.mins, mr.sets, mr.vol, mr.top[0]], [2, 60, 8, 60 * 8 * 2 + 1500 + 62.5 * 8, ["b-bench", 2]], "每月報告的次數、時間、組數（含熱身，跟訓練摘要一致）、訓練量、最常做");
+  T3.eq(run("monthPRs('2026-12').map(x => [x.ex.id, x.date, x.k])"), [["b-bench", "2026-12-21", "maxW"], ["b-bench", "2026-12-14", "maxW"]], "這個月的新紀錄（第一次做的不算）");
+  T3.eq([run("shiftMonth('2026-01', -1)"), run("addDays('2026-12-31', 1)")], ["2025-12", "2027-01-01"], "跨年的月份與日期");
+}
+T3.done();

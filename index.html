@@ -311,7 +311,9 @@ body{margin:0;font-variant-numeric:tabular-nums;letter-spacing:.005em}
 .wtop{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
 .wdate{font-size:1.4rem;font-weight:800;line-height:1.2;letter-spacing:-.01em}
 .wsub{font-size:.84rem;color:var(--muted);display:flex;gap:10px;align-items:center;margin-top:2px}
-.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px 10px;margin-top:14px}
+.stats{display:grid;grid-template-columns:minmax(0,.8fr) minmax(0,.8fr) minmax(0,1.5fr) minmax(0,1fr);gap:4px 10px;margin-top:14px}
+.stats.m2{grid-template-columns:repeat(4,minmax(0,1fr));margin-top:0}
+@media (max-width:519px){.stats.m2{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 10px}}
 .stat b{display:block;font-size:1.3rem;font-weight:800;line-height:1.15;letter-spacing:-.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .stat b .u{font-size:.74rem;font-weight:500;color:var(--muted);margin-left:2px;letter-spacing:0}
 .stat>span{font-size:.74rem;color:var(--muted)}
@@ -332,9 +334,9 @@ details.wmore summary{font-size:.86rem;color:var(--muted)}
 .emenu .field select,.emenu .field textarea{background:var(--surface)}
 .ememo{font-size:.84rem;color:var(--muted);white-space:pre-wrap;overflow-wrap:anywhere}
 .sets{display:grid;gap:6px}
-.srow,.shead{display:grid;grid-template-columns:34px minmax(0,1fr) minmax(56px,84px) 46px;gap:8px;align-items:center}
-.srow.t1,.shead.t1{grid-template-columns:34px minmax(0,1fr) 46px}
-.srow.t2,.shead.t2{grid-template-columns:34px minmax(0,1fr) minmax(0,1fr) 46px}
+.srow,.shead{display:grid;grid-template-columns:30px minmax(0,1.15fr) minmax(0,1fr) 44px;gap:6px;align-items:center}
+.srow.t1,.shead.t1{grid-template-columns:30px minmax(0,1fr) 44px}
+.srow.t2,.shead.t2{grid-template-columns:30px minmax(0,1fr) minmax(0,1fr) 44px}
 .shead{font-size:.72rem;color:var(--muted);text-align:center}
 .sno{position:relative;height:46px;border:0;background:none;font-weight:800;color:var(--muted);font-size:.95rem;cursor:pointer;border-radius:10px;padding:0}
 .sno[aria-expanded="true"]{background:var(--surface2);color:var(--ink)}
@@ -342,7 +344,7 @@ details.wmore summary{font-size:.86rem;color:var(--muted)}
 .sno.d{color:var(--info)}
 .prb{position:absolute;top:1px;right:-6px;font-size:.58rem;font-weight:800;letter-spacing:.02em;background:var(--accent);color:var(--accent-ink);border-radius:4px;padding:0 3px;line-height:1.45}
 .prb.in{position:static;display:inline-block;margin-left:6px;vertical-align:2px}
-.wbox{display:grid;grid-template-columns:32px minmax(0,1fr) 32px;align-items:center;background:var(--surface2);border-radius:10px;min-width:0}
+.wbox{display:grid;grid-template-columns:28px minmax(0,1fr) 28px;align-items:center;background:var(--surface2);border-radius:10px;min-width:0}
 .pm{border:0;background:none;height:46px;font-size:1.2rem;color:var(--muted);cursor:pointer;padding:0}
 .num{width:100%;min-width:0;height:46px;border:0;border-radius:10px;background:var(--surface2);color:var(--ink);font:inherit;font-size:1.15rem;font-weight:700;text-align:center;padding:0 2px}
 .wbox .num{background:transparent}
@@ -377,7 +379,7 @@ details.wmore summary{font-size:.86rem;color:var(--muted)}
 .kbig{display:flex;align-items:baseline;gap:6px}
 .kbig b{font-size:2.3rem;font-weight:800;line-height:1.1;letter-spacing:-.02em}
 .kbig .u{font-size:.95rem;color:var(--muted);font-weight:500}
-.kmeta{display:flex;flex-wrap:wrap;gap:4px 10px;font-size:.86rem}
+.kmeta{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 10px;font-size:.86rem}
 .delta{font-weight:700;color:var(--muted)}
 .delta.up{color:var(--ok)}
 .chartbox{margin:0 -4px}
@@ -423,7 +425,9 @@ details.wmore summary{font-size:.86rem;color:var(--muted)}
 .stepper button:disabled{color:var(--muted);opacity:.4;cursor:not-allowed}
 .stepper span{min-width:3.4em;text-align:center;font-weight:700;font-size:.92rem}
 .tpm{display:flex;gap:6px;justify-self:end}
-.tprow>.iconbtn{justify-self:end}
+.tprow .tpm .iconbtn{min-width:34px;padding:0 8px}
+.tlab{font-size:.8rem;color:var(--muted);margin-left:4px}
+.trange input.tin::placeholder{color:var(--muted);font-weight:400;opacity:.45}
 
 /* 休息計時 */
 .restbar{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(16px + env(safe-area-inset-bottom,0px));width:min(560px,calc(100% - 24px));z-index:25;background:var(--bar);color:var(--bar-ink);border:1px solid var(--line);border-radius:16px;padding:10px 10px 10px 16px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:center;box-shadow:0 4px 14px rgba(0,0,0,.18);overflow:hidden}
@@ -438,6 +442,59 @@ details.wmore summary{font-size:.86rem;color:var(--muted)}
 .restbar.over .rp{background:var(--accent-ink)}
 .restbar.over .rb button{border-color:var(--accent-ink);color:var(--accent-ink)}
 body.has-rest .wrap{padding-bottom:calc(240px + env(safe-area-inset-bottom,0px))}
+/* v0.3：目標與建議、統計、月曆、體重 */
+@media (max-width:360px){.srow,.shead{grid-template-columns:24px minmax(0,1.15fr) minmax(0,1fr) 38px;gap:4px}.wbox{grid-template-columns:22px minmax(0,1fr) 22px}.num{font-size:1rem}.pm{font-size:1rem}}
+.sug{display:flex;flex-direction:column;gap:1px;background:var(--accent-weak);border-radius:10px;padding:8px 12px;font-size:.84rem}
+.sug b{font-weight:700;color:var(--accent)}
+.sug span{color:var(--muted)}
+.mgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px}
+.trange{display:inline-flex;align-items:center;gap:4px;color:var(--muted);font-size:.86rem}
+.field .trange input.tin,.trange input.tin{width:3.2em;padding:8px 4px;text-align:center;border:0;border-radius:10px;background:var(--surface);color:var(--ink);font:inherit;font-weight:700}
+.tprow .trange input.tin{background:var(--surface2)}
+.tpctl{grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px}
+.tpctl .trange{margin-left:-6px}
+.calnav{display:flex;align-items:center;gap:8px}
+.calnav b{font-size:1rem;font-weight:700;min-width:0}
+.calnav .r{margin-left:auto;font-size:.84rem;color:var(--muted);display:flex;gap:8px;align-items:center}
+.calnav .linkbtn{text-decoration:none;font-weight:600}
+.big2{font-size:1.6rem;font-weight:800;letter-spacing:-.01em}
+.pbars{display:grid;gap:8px}
+.prow{display:grid;grid-template-columns:2.6em minmax(0,1fr) 3.8em 4.6em;gap:8px;align-items:center;font-size:.86rem}
+.pbars:not(:has(.pd)) .prow{grid-template-columns:2.6em minmax(0,1fr) 2.6em}
+.pl{color:var(--ink);font-weight:600}
+.pbar{height:10px;background:var(--surface2);border-radius:5px;overflow:hidden}
+.pbar span{display:block;height:100%;background:var(--accent);border-radius:5px}
+.pn{display:flex;flex-direction:column;line-height:1.2;text-align:right}
+.pn b{font-weight:800}
+.pn i{font-style:normal;font-size:.7rem;color:var(--muted);white-space:nowrap}
+.pd{font-size:.74rem;color:var(--muted);text-align:right;white-space:nowrap}
+.sub-h{font-size:.9rem;font-weight:700;margin-top:4px}
+.stat .dl{display:block;font-size:.72rem;color:var(--muted);font-weight:600}
+.stat .dl.up{color:var(--ok)}
+.mlist{display:grid}
+.mrow{display:flex;justify-content:space-between;gap:10px;padding:8px 0;border-bottom:1px solid var(--line);font-size:.88rem}
+.mrow:last-child{border-bottom:0}
+.mrow .l,.mrow .r{display:flex;flex-direction:column;min-width:0}
+.mrow .r{text-align:right;flex:0 0 auto}
+.mrow b{font-weight:700;overflow-wrap:anywhere}
+.mrow i{font-style:normal;font-size:.74rem;color:var(--muted)}
+.cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
+.cwk{text-align:center;font-size:.72rem;color:var(--muted);padding-bottom:2px}
+.cday{position:relative;aspect-ratio:1/1;max-height:52px;border:0;border-radius:10px;background:none;color:var(--muted);font:inherit;font-size:.9rem;padding:0;display:grid;place-items:center}
+.cday.blank{visibility:hidden}
+.cday.on{background:var(--accent);color:var(--accent-ink);font-weight:800;cursor:pointer}
+.cday:disabled{cursor:default}
+.cday.today{box-shadow:inset 0 0 0 2px var(--accent)}
+.cday.on.today{box-shadow:inset 0 0 0 2px var(--accent-ink)}
+.cday.sel{outline:2px solid var(--ink);outline-offset:1px}
+.cday .cn{position:absolute;top:2px;right:4px;font-size:.6rem;font-weight:800}
+.bwin{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) auto auto;gap:8px;align-items:center}
+.bwin input[type=date]{width:100%;min-width:0;padding:10px 8px;border:0;border-radius:10px;background:var(--surface2);color:var(--ink);font:inherit;font-size:.9rem}
+.bwin .num{height:42px}
+.bwin .btn{padding:10px 14px}
+.bwrow{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:12px;align-items:center;padding:8px 0;font-size:.9rem}
+.bwrow .rd{color:var(--muted)}
+.bwrow .iconbtn{min-width:32px;height:32px}
 @media (min-width:920px){body.has-rest .toast{bottom:calc(104px + env(safe-area-inset-bottom,0px))}}
 @media (max-width:919px){.restbar{bottom:calc(72px + env(safe-area-inset-bottom,0px))}body.in-form .restbar{bottom:calc(12px + env(safe-area-inset-bottom,0px))}}
 @media (max-width:360px){.restbar .rb button{min-width:42px;padding:0 7px}.restbar .rt{font-size:1.6rem}}
@@ -454,9 +511,9 @@ body.has-rest .wrap{padding-bottom:calc(240px + env(safe-area-inset-bottom,0px))
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 <div class="restbar" id="restbar" role="timer" aria-label="休息計時" hidden></div>
 <script>
-const APP_VERSION = "0.2";
+const APP_VERSION = "0.3";
 const UPDATED = "2026-12-22";
-const SCHEMA = 2;
+const SCHEMA = 3;
 
 /* ===== 選項 ===== */
 const PARTS = [["chest","胸"],["back","背"],["shoulder","肩"],["legs","腿"],["glutes","臀"],["arms","手臂"],["core","核心"],["cardio","有氧"],["other","其他"]];
@@ -473,6 +530,8 @@ const METRICS = {
   time: [["maxT", "最長一組"]],
   dist: [["maxD", "距離"], ["pace", "配速"]]
 };
+const STAT_PARTS = ["chest", "back", "shoulder", "legs", "glutes", "arms", "core"];
+const INC_OPTS = { kg: [0.5, 1, 1.25, 2, 2.5, 5, 10], lb: [1, 2.5, 5, 10, 20] };
 const LB = 0.45359237;
 const WEEK = ["日","一","二","三","四","五","六"];
 // [key, 中文名, 英文名, 部位, 類型]
@@ -530,6 +589,7 @@ const BUILTIN = [
 ];
 
 const CHANGELOG = [
+  ["0.3", "2026-12-22", "次數也有 −／＋；目標次數與進步建議（雙重進步法）；統計分頁：各部位每週組數、每月報告、體重紀錄；自體重動作可看總負重；歷史可切換月曆。"],
   ["0.2", "2026-12-22", "版面改版；動作頁加趨勢圖（最大重量、估算 1RM、訓練量）與個人紀錄，記錄時標示 PR；休息計時；範本與「再做一次」。"],
   ["0.1", "2026-12-04", "第一版：記錄訓練（每組重量、次數，自動帶入上次紀錄、＋ 一組、完成勾選）、內建 50 個動作與自訂動作、歷史紀錄、kg／lb、匯出匯入備份、深淺色。"]
 ];
@@ -537,10 +597,11 @@ const CHANGELOG = [
 const TAB_ICONS = {
   train: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M7 8v8M17 8v8M4.5 10v4M19.5 10v4M7 12h10"/></svg>',
   history: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/><path d="M8 14h3M8 17h6"/></svg>',
+  stats: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M5 20V12M12 20V5M19 20v-7"/><path d="M3 20.5h18"/></svg>',
   ex: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.8" cy="6" r="1.2" fill="currentColor" stroke="none"/><circle cx="4.8" cy="12" r="1.2" fill="currentColor" stroke="none"/><circle cx="4.8" cy="18" r="1.2" fill="currentColor" stroke="none"/></svg>',
   settings: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg>'
 };
-const TABS = [["train","訓練"],["history","歷史"],["ex","動作"],["settings","設定"]];
+const TABS = [["train","訓練"],["history","歷史"],["stats","統計"],["ex","動作"],["settings","設定"]];
 
 /* ===== 小工具 ===== */
 const label = (list, v) => { const f = list.find(x => x[0] === v); return f ? f[1] : ""; };
@@ -580,7 +641,7 @@ function fmtMin(sec){ const m = sec / 60; return fmtNum(m, 1); }
 function fmtSec(sec){ if(sec < 60) return sec + " 秒"; const m = Math.floor(sec / 60), s = sec % 60; return s ? `${m} 分 ${s} 秒` : `${m} 分`; }
 
 /* ===== 資料正規化 ===== */
-function builtinEx(b){ return { id: "b-" + b[0], name: b[1], en: b[2], part: b[3], type: b[4], builtin: true, hidden: false, rest: null, created: 0, updated: 0 }; }
+function builtinEx(b){ return { id: "b-" + b[0], name: b[1], en: b[2], part: b[3], type: b[4], builtin: true, hidden: false, rest: null, inc: null, created: 0, updated: 0 }; }
 function normalizeExercise(raw){
   const now = Date.now();
   return {
@@ -592,6 +653,7 @@ function normalizeExercise(raw){
     builtin: raw.builtin === true,
     hidden: raw.hidden === true,
     rest: REST_OPTS.includes(raw.rest) ? raw.rest : null,
+    inc: numOr(raw.inc, 0.1, 50),
     created: ts(raw.created) ?? now,
     updated: ts(raw.updated) ?? now
   };
@@ -613,12 +675,24 @@ function normalizeSet(raw){
   };
 }
 function isObj(x){ return !!x && typeof x === "object" && !Array.isArray(x); }
+// 目標次數：{lo, hi}（1–100 下）；只填一個時上下限相同
+function normTarget(t){
+  if(!isObj(t)) return null;
+  let lo = numOr(t.lo, 1, 100, true), hi = numOr(t.hi, 1, 100, true);
+  if(lo == null && hi == null) return null;
+  if(lo == null) lo = hi;
+  if(hi == null) hi = lo;
+  if(lo > hi){ const x = lo; lo = hi; hi = x; }
+  return { lo, hi };
+}
+function targetText(t){ return t ? (t.lo === t.hi ? String(t.lo) : `${t.lo}–${t.hi}`) : ""; }
 function normalizeEntry(raw){
   return {
     id: str(raw.id, 80) || uid(),
     exId: str(raw.exId, 80),
     assist: raw.assist === true,
     memo: str(raw.memo, 500),
+    target: normTarget(raw.target),
     sets: (Array.isArray(raw.sets) ? raw.sets : []).filter(isObj).slice(0, 50).map(normalizeSet)
   };
 }
@@ -648,11 +722,18 @@ function normalizeTemplate(raw){
   return {
     id: str(raw.id, 80) || uid(),
     name: str(raw.name, 40) || "未命名範本",
-    items: (Array.isArray(raw.items) ? raw.items : []).filter(isObj).map(i => ({ exId: str(i.exId, 80), sets: numOr(i.sets, 1, 10, true) || 3 }))
+    items: (Array.isArray(raw.items) ? raw.items : []).filter(isObj).map(i => { const tg = normTarget(i); return { exId: str(i.exId, 80), sets: numOr(i.sets, 1, 10, true) || 3, lo: tg ? tg.lo : null, hi: tg ? tg.hi : null }; })
       .filter(i => i.exId && !seen.has(i.exId) && seen.add(i.exId)).slice(0, 30),
     created: ts(raw.created) ?? now,
     updated: ts(raw.updated) ?? now
   };
+}
+function normalizeBW(raw){ return { date: isDate(raw.date) ? raw.date : "", w: numOr(raw.w, 20, 400), updated: ts(raw.updated) ?? Date.now() }; }
+// 一天一筆（同一天留較新的），依日期排序
+function dedupeBW(list){
+  const m = new Map();
+  list.forEach(b => { if(!b.date || b.w == null) return; const o = m.get(b.date); if(!o || b.updated >= o.updated) m.set(b.date, b); });
+  return [...m.values()].sort((a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : 0);
 }
 function cleanTemplates(tpls, exIds){
   return tpls.map(t => t.items.every(i => exIds.has(i.exId)) ? t : { ...t, items: t.items.filter(i => exIds.has(i.exId)) });
@@ -661,7 +742,7 @@ function dedupeById(list){ const seen = new Set(); return list.filter(x => { if(
 function cleanEntries(workouts, exIds){
   return workouts.map(w => w.entries.every(e => exIds.has(e.exId)) ? w : { ...w, entries: w.entries.filter(e => exIds.has(e.exId)) });
 }
-function freshData(){ return { schema: SCHEMA, exercises: withBuiltins([]), workouts: [], templates: [], active: null, settings: normalizeSettings({}) }; }
+function freshData(){ return { schema: SCHEMA, exercises: withBuiltins([]), workouts: [], templates: [], bodyweights: [], active: null, settings: normalizeSettings({}) }; }
 function migrate(d){
   if(!isObj(d)) throw new Error("bad data");
   const schema = typeof d.schema === "number" ? d.schema : 1;
@@ -670,9 +751,11 @@ function migrate(d){
   const exIds = new Set(exercises.map(x => x.id));
   const workouts = cleanEntries(dedupeById((Array.isArray(d.workouts) ? d.workouts : []).filter(isObj).map(normalizeWorkout)), exIds);
   // schema 1 → 2：新增範本（templates）、每個動作的休息秒數（exercise.rest）與休息計時設定
+  // schema 2 → 3：新增目標次數（entry.target、範本的 lo/hi）、加重幅度（exercise.inc）、體重紀錄（bodyweights）
   const templates = cleanTemplates(dedupeById((Array.isArray(d.templates) ? d.templates : []).filter(isObj).map(normalizeTemplate)), exIds);
+  const bodyweights = dedupeBW((Array.isArray(d.bodyweights) ? d.bodyweights : []).filter(isObj).map(normalizeBW));
   const active = typeof d.active === "string" && workouts.some(w => w.id === d.active) ? d.active : null;
-  return { data: { schema: SCHEMA, exercises, workouts, templates, active, settings: normalizeSettings(d.settings) } };
+  return { data: { schema: SCHEMA, exercises, workouts, templates, bodyweights, active, settings: normalizeSettings(d.settings) } };
 }
 
 /* ===== 儲存 ===== */
@@ -697,7 +780,7 @@ const store = {
   exportAll(data){
     // 內建動作沒改過就不匯出，檔案比較小
     const exercises = data.exercises.filter(x => !x.builtin || x.updated > 0);
-    return { app: "workout-log", schema: SCHEMA, version: APP_VERSION, exported: new Date().toISOString(), exercises, workouts: data.workouts, templates: data.templates, active: data.active, settings: data.settings };
+    return { app: "workout-log", schema: SCHEMA, version: APP_VERSION, exported: new Date().toISOString(), exercises, workouts: data.workouts, templates: data.templates, bodyweights: data.bodyweights, active: data.active, settings: data.settings };
   },
   importAll(text){ return validateImport(text); }
 };
@@ -709,17 +792,18 @@ function validateImport(text){
   if(!isObj(o)) return { error: "檔案裡找不到訓練資料，現有資料沒有變動。" };
   if(o.app && o.app !== "workout-log") return { error: "這個檔案不是健身紀錄的備份，現有資料沒有變動。" };
   if(typeof o.schema === "number" && o.schema > SCHEMA) return { error: "這個備份來自較新版本的 app，請重新整理更新 app 後再匯入。" };
-  if(!Array.isArray(o.workouts) && !Array.isArray(o.exercises) && !Array.isArray(o.templates)) return { error: "檔案裡找不到訓練資料，現有資料沒有變動。" };
+  if(!["workouts", "exercises", "templates", "bodyweights"].some(k => Array.isArray(o[k]))) return { error: "檔案裡找不到訓練資料，現有資料沒有變動。" };
   const exercises = dedupeById((Array.isArray(o.exercises) ? o.exercises : []).filter(isObj).map(normalizeExercise).filter(x => x.name));
   const rawW = Array.isArray(o.workouts) ? o.workouts : [];
   const workouts = dedupeById(rawW.filter(isObj).map(normalizeWorkout));
   const templates = dedupeById((Array.isArray(o.templates) ? o.templates : []).filter(isObj).map(normalizeTemplate));
+  const bodyweights = dedupeBW((Array.isArray(o.bodyweights) ? o.bodyweights : []).filter(isObj).map(normalizeBW));
   const skipped = rawW.length - workouts.length;
   const exported = typeof o.exported === "string" && isDate(o.exported.slice(0, 10)) ? o.exported.slice(0, 10) : "";
-  return { exercises, workouts, templates, active: typeof o.active === "string" ? o.active : null, settings: isObj(o.settings) ? normalizeSettings(o.settings) : null, exported, skipped };
+  return { exercises, workouts, templates, bodyweights, active: typeof o.active === "string" ? o.active : null, settings: isObj(o.settings) ? normalizeSettings(o.settings) : null, exported, skipped };
 }
 function mergeData(cur, imp, mode){
-  const impT = imp.templates || [];
+  const impT = imp.templates || [], impB = imp.bodyweights || [];
   if(mode === "replace"){
     const exercises = withBuiltins(imp.exercises.map(x => ({ ...x })));
     const ids = new Set(exercises.map(x => x.id));
@@ -727,7 +811,7 @@ function mergeData(cur, imp, mode){
     const templates = cleanTemplates(impT.map(t => JSON.parse(JSON.stringify(t))), ids);
     const active = imp.active && workouts.some(w => w.id === imp.active) ? imp.active : null;
     const settings = { ...(imp.settings || cur.settings), lastBackup: cur.settings.lastBackup };
-    return { data: { ...cur, exercises, workouts, templates, active, settings }, wAdded: workouts.length, wUpdated: 0, exAdded: exercises.length, tAdded: templates.length };
+    return { data: { ...cur, exercises, workouts, templates, bodyweights: impB.map(b => ({ ...b })), active, settings }, wAdded: workouts.length, wUpdated: 0, exAdded: exercises.length, tAdded: templates.length };
   }
   // 合併：同 id 以較新的 updated 為準；不同 id 但同名稱的自訂動作視為同一個
   const exs = cur.exercises.slice(), byId = new Map(exs.map((x, i) => [x.id, i]));
@@ -759,7 +843,8 @@ function mergeData(cur, imp, mode){
   });
   const workouts = cleanEntries(ws, ids);
   const active = cur.active && workouts.some(w => w.id === cur.active) ? cur.active : null;
-  return { data: { ...cur, exercises: exs, workouts, templates: cleanTemplates(ts0, ids), active }, wAdded, wUpdated, exAdded, tAdded };
+  const bodyweights = dedupeBW((cur.bodyweights || []).concat(impB.map(b => ({ ...b }))));
+  return { data: { ...cur, exercises: exs, workouts, templates: cleanTemplates(ts0, ids), bodyweights, active }, wAdded, wUpdated, exAdded, tAdded };
 }
 
 /* ===== 衍生資料 ===== */
@@ -884,7 +969,7 @@ function exSeries(exId){
 }
 function fmtClock(sec){ const s = Math.max(0, Math.round(sec)); return Math.floor(s / 60) + ":" + pad(s % 60); }
 function metricVal(k, v, unit){
-  if(k === "maxW") return [fmtW(v, unit), unit];
+  if(k === "maxW" || k === "bw" || k === "load") return [fmtW(v, unit), unit];
   if(k === "e1rm") return [fmtNum(toUnit(v, unit), 1), unit];
   if(k === "vol") return [fmtInt(toUnit(v, unit)), unit];
   if(k === "maxR" || k === "totR") return [String(v), "下"];
@@ -900,7 +985,7 @@ function deltaText(k, d, unit){
   const sign = d > 0 ? "+" : "−";
   return sign + metricText(k, Math.abs(d), unit);
 }
-function dispVal(k, v, unit){ return k === "maxW" || k === "e1rm" || k === "vol" ? toUnit(v, unit) : v; }
+function dispVal(k, v, unit){ return ["maxW", "e1rm", "vol", "bw", "load"].includes(k) ? toUnit(v, unit) : v; }
 function axisLabel(k, v){
   if(k === "pace") return fmtClock(v);
   if(k === "maxT") return v >= 120 ? fmtClock(v) : String(Math.round(v));
@@ -959,7 +1044,7 @@ function itemsFromWorkout(w){
     if(seen.has(e.exId)) return;
     const n = workingSets(e).length || e.sets.filter(hasData).length || (w.id === S.active ? e.sets.length : 0);
     if(!n) return;
-    seen.add(e.exId); out.push({ exId: e.exId, sets: Math.min(10, n) });
+    seen.add(e.exId); out.push({ exId: e.exId, sets: Math.min(10, n), lo: e.target ? e.target.lo : null, hi: e.target ? e.target.hi : null });
   });
   return out;
 }
@@ -969,14 +1054,134 @@ function tplNameFor(items){
   return parts.slice(0, 3).join("＋") || "我的範本";
 }
 
+/* ===== 進步建議（雙重進步法） ===== */
+function round3(n){ return Math.round(n * 1000) / 1000; }
+function incOf(ex){ return ex && ex.inc ? ex.inc : fromUnit(S.settings.step, S.settings.unit); }
+// 這次之前，最近一次有設目標的同一個動作
+function lastTarget(exId, cur){
+  for(const w of sortedWorkouts()){
+    if(w.id === cur.id || !isBefore(w, cur)) continue;
+    const e = w.entries.find(x => x.exId === exId && x.target);
+    if(e) return e.target;
+  }
+  return null;
+}
+// 一次訓練中，正式組裡最重的重量，以及用這個重量做的組
+function topSets(sets){
+  const ws = sets.filter(s => s.kind === "n" && s.w > 0 && s.r > 0);
+  if(!ws.length) return null;
+  const top = Math.max(...ws.map(s => s.w));
+  return { top, sets: ws.filter(s => s.w >= top - 1e-9) };
+}
+function suggest(w, e){
+  const ex = exMap().get(e.exId);
+  if(!ex || ex.type !== "wr" || !e.target) return null;
+  const { lo, hi } = e.target, prev = [];
+  for(const x of sortedWorkouts()){
+    if(x.id === w.id || !isBefore(x, w)) continue;
+    const sets = [];
+    x.entries.forEach(en => { if(en.exId === e.exId) sets.push(...en.sets); });
+    const t = topSets(sets);
+    if(t) prev.push(t);
+    if(prev.length >= 2) break;
+  }
+  if(!prev.length) return null;
+  const p = prev[0], inc = incOf(ex);
+  const missed = t => t.sets.some(s => s.r < lo);
+  if(p.sets.every(s => s.r >= hi)) return { kind: "up", w: round3(p.top + inc), why: `上次每組都做到 ${hi} 下，加重` };
+  if(missed(p) && prev[1] && missed(prev[1])){
+    let d = Math.round(p.top * 0.9 / inc) * inc;
+    if(d >= p.top - 1e-9) d = p.top - inc;
+    if(d > 0) return { kind: "down", w: round3(d), why: `連續 2 次有組沒做到 ${lo} 下，減重` };
+  }
+  return { kind: "keep", w: p.top, why: `還沒每組都做到 ${hi} 下，維持重量、每組多做 1 下` };
+}
+// 輸入格的淡色提示：有建議時用建議值，否則用上次對應那一組
+function placeholderFor(e, s, i, last, sug){
+  const base = last ? last.sets[Math.min(i, last.sets.length - 1)] : null;
+  if(!sug || s.kind === "w") return base;
+  if(sug.kind === "keep"){
+    const r = base && base.r != null ? Math.min(e.target.hi, base.r + 1) : e.target.lo;
+    return { ...(base || {}), w: sug.w, r };
+  }
+  return { ...(base || {}), w: sug.w, r: e.target.lo };
+}
+
+/* ===== 統計 ===== */
+function addDays(date, n){ const d = new Date(date + "T00:00:00"); d.setDate(d.getDate() + n); return ymd(d); }
+function shiftMonth(ym, n){ const d = new Date(Number(ym.slice(0, 4)), Number(ym.slice(5, 7)) - 1 + n, 1); return d.getFullYear() + "-" + pad(d.getMonth() + 1); }
+// 期間內各部位的正式組數（每個動作只算它設定的部位；有氧與其他不算）
+function partSets(from, to){
+  const m = new Map(), map = exMap();
+  S.workouts.forEach(w => {
+    if(w.date < from || w.date > to) return;
+    w.entries.forEach(e => {
+      const ex = map.get(e.exId);
+      if(!ex || !STAT_PARTS.includes(ex.part)) return;
+      const n = e.sets.filter(s => hasData(s) && s.kind !== "w").length;
+      if(n) m.set(ex.part, (m.get(ex.part) || 0) + n);
+    });
+  });
+  return m;
+}
+// 各部位最近一次練的日期
+function partLast(upto){
+  const m = new Map(), map = exMap();
+  for(const w of sortedWorkouts()){
+    if(w.date > upto) continue;
+    w.entries.forEach(e => { const ex = map.get(e.exId); if(ex && STAT_PARTS.includes(ex.part) && !m.has(ex.part) && e.sets.some(s => hasData(s) && s.kind !== "w")) m.set(ex.part, w.date); });
+    if(m.size === STAT_PARTS.length) break;
+  }
+  return m;
+}
+function monthReport(ym){
+  const ws = S.workouts.filter(w => w.date.slice(0, 7) === ym);
+  let mins = 0, sets = 0, vol = 0;
+  ws.forEach(w => { const st = wStats(w); sets += st.sets; vol += st.vol; const m = durMin(w); if(m) mins += m; });
+  const counts = new Map();
+  ws.forEach(w => w.entries.forEach(e => { if(e.sets.some(hasData)) counts.set(e.exId, (counts.get(e.exId) || 0) + 1); }));
+  const top = [...counts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 5);
+  return { n: ws.length, mins, sets, vol, top, parts: partSets(ym + "-01", ym + "-31") };
+}
+// 這個月刷新的個人紀錄（重量類：最大重量或估算 1RM 超過之前所有紀錄）
+function monthPRs(ym){
+  const out = [];
+  S.exercises.forEach(ex => {
+    if(ex.type !== "wr") return;
+    let bw = null, be = null;
+    exSeries(ex.id).forEach(p => {
+      const inM = p.date.slice(0, 7) === ym;
+      if(inM && bw != null && p.maxW != null && p.maxW > bw + 1e-9) out.push({ ex, date: p.date, k: "maxW", v: p.maxW });
+      else if(inM && be != null && p.e1rm != null && p.e1rm > be + 1e-9) out.push({ ex, date: p.date, k: "e1rm", v: p.e1rm });
+      if(p.maxW != null && (bw == null || p.maxW > bw)) bw = p.maxW;
+      if(p.e1rm != null && (be == null || p.e1rm > be)) be = p.e1rm;
+    });
+  });
+  return out.sort((a, b) => a.date < b.date ? 1 : a.date > b.date ? -1 : 0);
+}
+// 某天的體重（kg）：當天或之前最近一筆；都沒有時，用 30 天內之後的第一筆
+function bwAt(date){
+  const list = S.bodyweights || [];
+  let best = null;
+  for(const b of list){ if(b.date <= date) best = b; else break; }
+  if(best) return best.w;
+  const nx = list[0];
+  return nx && daysBetween(date, nx.date) <= 30 ? nx.w : null;
+}
+function upsertBW(data, date, kg){
+  const rest = (data.bodyweights || []).filter(b => b.date !== date);
+  return { ...data, bodyweights: kg == null ? rest : dedupeBW(rest.concat([{ date, w: round3(kg), updated: Date.now() }])) };
+}
+
 /* ===== 狀態 ===== */
 let S = freshData();
 const UI = {
   tab: "train", view: "main", wid: null, openSet: null, openEntry: null,
-  pickQ: "", pickPart: "", pickFor: "", hQ: "", hPart: "", hLimit: 40, exQ: "", exPart: "", showHidden: false,
+  pickQ: "", pickPart: "", pickFor: "", hQ: "", hPart: "", hLimit: 40, hView: "list", calYm: "", calDay: "", exQ: "", exPart: "", showHidden: false,
   exDraft: null, exErr: "", exFrom: "", snap: "",
   exId: null, exBack: null, exMetric: "", exRange: "6m", ptSel: null, recLimit: 30, chartW: 340,
   tplDraft: null, tplErr: "", tplBack: null, tplSnap: "",
+  wkOff: 0, moYm: "", bwRange: "6m", bwSel: null, bwLimit: 10,
   rest: null,
   newDate: "", theme: "auto", imp: null, impConfirm: false, busy: false,
   undoFn: null, readOnly: false, loadError: "", focus: "", scrollTo: ""
@@ -1035,27 +1240,98 @@ function renderStart(){
     </details>
   </section>
   <div class="sec-title"><span>範本</span><button class="linkbtn" type="button" data-act="tpl-new">新增範本</button></div>
-  ${tpls.length ? `<div class="list">${tplRows}</div>` : `<div class="card empty-s">常做的課表可以存成範本，下次點一下就開始。</div>`}
+  ${tpls.length ? `<div class="list">${tplRows}</div>` : `<div class="card empty-s">常做的課表可以存成範本，下次點一下就開始。範本裡可以設目標次數，訓練時會建議重量。</div>`}
   <div class="sec-title"><span>最近訓練</span></div>
   ${ws.length ? `<div class="list">${ws.slice(0, 3).map(w => hrow(w, true)).join("")}</div>` : `<div class="empty"><p><b>還沒有訓練紀錄</b></p><p>按「開始空白訓練」，再加入今天要做的動作。</p></div>`}
 </div>`;
 }
+function bars(rows, max){
+  return rows.map(([lab, n, sub, extra]) => `<div class="prow"><span class="pl">${esc(lab)}</span><span class="pbar"><span style="width:${(max ? n / max * 100 : 0).toFixed(1)}%"></span></span><span class="pn"><b>${n}</b>${sub != null ? `<i>${sub}</i>` : ""}</span>${extra != null ? `<span class="pd">${extra}</span>` : ""}</div>`).join("");
+}
+function deltaSpan(cur, prev, fmt){
+  const d = cur - prev;
+  if(!prev && !cur) return "";
+  if(Math.abs(d) < 1e-9) return `<span class="dl">持平</span>`;
+  return `<span class="dl${d > 0 ? " up" : ""}">${d > 0 ? "+" : "−"}${fmt(Math.abs(d))}</span>`;
+}
+function renderBWChart(){
+  const list = S.bodyweights || [], u = S.settings.unit;
+  const rg = RANGES.find(r => r[0] === UI.bwRange) || RANGES[1];
+  const from = rg[2] ? addMonths(todayStr(), -rg[2]) : "";
+  const pts = list.filter(b => !from || b.date >= from).map(b => ({ date: b.date, wid: b.date, bw: b.w }));
+  if(!pts.length) return "";
+  const sel = Math.max(0, Math.min(pts.length - 1, UI.bwSel == null ? pts.length - 1 : UI.bwSel));
+  return renderChart(pts, "bw", u, sel, new Set(), "bw-pt");
+}
+function renderStatsPage(){
+  const today = todayStr(), u = S.settings.unit;
+  // 各部位每週組數
+  const ws0 = addDays(weekStart(today), 7 * UI.wkOff), we0 = addDays(ws0, 6);
+  const cur = partSets(ws0, we0), prev = partSets(addDays(ws0, -7), addDays(ws0, -1)), last = partLast(today);
+  const wMax = Math.max(1, ...STAT_PARTS.map(p => Math.max(cur.get(p) || 0, prev.get(p) || 0)));
+  const tot = [...cur.values()].reduce((a, b) => a + b, 0), ptot = [...prev.values()].reduce((a, b) => a + b, 0);
+  const wrows = STAT_PARTS.map(p => { const ld = last.get(p), dd = ld ? daysBetween(ld, today) : null; return [label(PARTS, p), cur.get(p) || 0, `上週 ${prev.get(p) || 0}`, dd == null ? "沒練過" : dd === 0 ? "今天練過" : `${dd} 天前`]; });
+  const wlab = `${shortDate(ws0)}–${shortDate(we0)}`;
+  // 每月報告
+  const ym = UI.moYm || today.slice(0, 7), mr = monthReport(ym), pm = monthReport(shiftMonth(ym, -1));
+  const prs = monthPRs(ym), map = exMap();
+  const mMax = Math.max(1, ...STAT_PARTS.map(p => mr.parts.get(p) || 0));
+  const hm = m => `${Math.floor(m / 60)}:${pad(m % 60)}`;
+  const mstat = (v, unitTxt, lab, d) => `<div class="stat"><b>${v}${unitTxt ? `<span class="u">${unitTxt}</span>` : ""}</b><span>${lab}</span>${d}</div>`;
+  const month = mr.n ? `
+    <div class="stats m2">${mstat(mr.n, "", "次", deltaSpan(mr.n, pm.n, String))}${mstat(hm(mr.mins), "", "時間", deltaSpan(mr.mins, pm.mins, hm))}${mstat(mr.sets, "", "組", deltaSpan(mr.sets, pm.sets, String))}${mstat(fmtInt(toUnit(mr.vol, u)), u, "訓練量", deltaSpan(toUnit(mr.vol, u), toUnit(pm.vol, u), v => fmtInt(v)))}</div>
+    <p class="hint" style="margin:0">增減是跟上個月比。</p>
+    <div class="sub-h">各部位組數</div><div class="pbars">${bars(STAT_PARTS.map(p => [label(PARTS, p), mr.parts.get(p) || 0]), mMax)}</div>
+    <div class="sub-h">這個月的新紀錄</div>${prs.length ? `<div class="mlist">${prs.slice(0, 12).map(x => `<div class="mrow"><span class="l"><b>${esc(x.ex.name)}</b><i>${x.k === "maxW" ? "最大重量" : "估算 1RM"}</i></span><span class="r"><b>${esc(metricText(x.k, x.v, u))}</b><i>${shortDate(x.date)}</i></span></div>`).join("")}${prs.length > 12 ? `<p class="hint">還有 ${prs.length - 12} 筆。</p>` : ""}</div>` : `<p class="hint" style="margin:0">這個月還沒有刷新紀錄。</p>`}
+    <div class="sub-h">最常做的動作</div><div class="mlist">${mr.top.map(([id, n]) => { const ex = map.get(id); return ex ? `<div class="mrow"><span class="l"><b>${esc(ex.name)}</b></span><span class="r"><b>${n} 次</b></span></div>` : ""; }).join("")}</div>` :
+    `<p class="hint" style="margin:0">這個月沒有訓練紀錄。</p>`;
+  // 體重
+  const bws = S.bodyweights || [], lb = bws[bws.length - 1];
+  let bwKpi = `<p class="hint" style="margin:0">記錄體重後，這裡會畫出變化；引體向上這類自體重動作也能看「總負重」。</p>`;
+  if(lb){
+    const before = bwAt(addDays(lb.date, -30)), hasBefore = bws[0].date <= addDays(lb.date, -30);
+    bwKpi = `<div class="kpi"><div class="kicker">最近 ${shortDate(lb.date)}</div><div class="kbig"><b>${fmtW(lb.w, u)}</b><span class="u">${u}</span></div>${hasBefore && before != null ? `<div class="kmeta"><span class="delta">${esc(deltaText("bw", lb.w - before, u))}</span><span class="muted">比 30 天前</span></div>` : ""}</div>`;
+  }
+  const bwSel = bws.length ? (() => { const rg = RANGES.find(r => r[0] === UI.bwRange) || RANGES[1]; const from = rg[2] ? addMonths(today, -rg[2]) : ""; return bws.filter(b => !from || b.date >= from); })() : [];
+  const bwRanges = `<div class="ranges" role="group" aria-label="時間範圍">${RANGES.map(r => `<button type="button" data-act="bw-range" data-v="${r[0]}" aria-pressed="${r[0] === (UI.bwRange || "6m")}">${r[1]}</button>`).join("")}</div>`;
+  const bwRecent = bws.slice().reverse().slice(0, UI.bwLimit);
+  return renderNotices() + `<div class="stack">
+  <section class="card stack">
+    <div class="calnav"><button class="iconbtn" type="button" data-act="wk" data-dir="-1" aria-label="上一週">‹</button><b>${UI.wkOff === 0 ? "本週" : wlab}</b><button class="iconbtn" type="button" data-act="wk" data-dir="1" aria-label="下一週"${UI.wkOff >= 0 ? " disabled" : ""}>›</button><span class="r">${UI.wkOff === 0 ? wlab : ""}</span></div>
+    <div class="kmeta"><span><b class="big2">${tot}</b> 組</span><span class="muted">上週 ${ptot} 組</span></div>
+    <div class="pbars">${bars(wrows, wMax)}</div>
+    <p class="hint" style="margin:0">只算正式組（不含熱身），每個動作算在它設定的部位，有氧不算。右邊是距離今天多久沒練。</p>
+  </section>
+  <div class="sec-title"><span>每月報告</span></div>
+  <section class="card stack">
+    <div class="calnav"><button class="iconbtn" type="button" data-act="mo" data-dir="-1" aria-label="上個月">‹</button><b>${ym.slice(0, 4)} 年 ${Number(ym.slice(5))} 月</b><button class="iconbtn" type="button" data-act="mo" data-dir="1" aria-label="下個月"${ym >= today.slice(0, 7) ? " disabled" : ""}>›</button></div>
+    ${month}
+  </section>
+  <div class="sec-title"><span>體重</span></div>
+  <section class="card stack">
+    ${bwKpi}
+    <div class="bwin"><input type="date" id="bw-date" value="${today}" max="${today}" aria-label="日期"><input id="bw-w" class="num" inputmode="decimal" autocomplete="off" placeholder="${lb ? fmtW(lb.w, u) : "體重"}" aria-label="體重"><span class="muted">${u}</span><button class="btn solid" type="button" data-act="bw-save">記錄</button></div>
+    ${bwSel.length ? `<div class="chartbox" data-chart="bw">${renderBWChart()}</div>${bwRanges}` : bws.length ? `<div class="empty-s">這段期間沒有紀錄。${bwRanges}</div>` : ""}
+  </section>
+  ${bwRecent.length ? `<div class="list">${bwRecent.map(b => `<div class="bwrow"><span class="rd">${dateLabel(b.date)}</span><b>${fmtW(b.w, u)} ${u}</b><button class="iconbtn" type="button" data-act="bw-del" data-v="${b.date}" aria-label="刪除 ${shortDate(b.date)} 的體重">×</button></div>`).join("")}</div>${bws.length > bwRecent.length ? `<div style="text-align:center"><button class="btn" type="button" data-act="bw-more">顯示更多</button></div>` : ""}` : ""}
+</div>`;
+}
 
-function setRow(e, s, i, ex, last, wNo, isPR){
+function setRow(e, s, i, ex, last, wNo, isPR, sug){
   const u = S.settings.unit, type = ex.type, open = UI.openSet === s.id;
-  const ph = last ? last.sets[Math.min(i, last.sets.length - 1)] : null;
+  const ph = placeholderFor(e, s, i, last, sug);
   const lbl = s.kind === "w" ? "W" : s.kind === "d" ? "D" : String(wNo);
   const ds = `data-e="${esc(e.id)}" data-s="${esc(s.id)}"`;
   const no = `<button class="sno ${s.kind}" type="button" data-act="set-more" ${ds} aria-expanded="${open}" aria-label="第 ${i + 1} 組設定">${lbl}${isPR ? `<span class="prb">PR</span>` : ""}</button>`;
   const ck = `<button class="ck" type="button" data-act="set-done" ${ds} aria-pressed="${s.done}" aria-label="完成">✓</button>`;
   const inp = (f, val, phv, mode, aria) => `<input class="num" data-sf="${f}" ${ds} inputmode="${mode}" enterkeyhint="next" autocomplete="off" aria-label="${aria}" value="${esc(val)}" placeholder="${esc(phv)}">`;
+  const box = (act, inner, what) => `<div class="wbox"><button class="pm" type="button" data-act="${act}" data-dir="-1" ${ds} aria-label="減少${what}">−</button>${inner}<button class="pm" type="button" data-act="${act}" data-dir="1" ${ds} aria-label="增加${what}">＋</button></div>`;
   let mid;
   if(type === "time") mid = inp("t", s.t != null ? s.t : "", ph && ph.t != null ? ph.t : "", "numeric", "秒");
   else if(type === "dist") mid = inp("d", s.d != null ? fmtNum(s.d) : "", ph && ph.d != null ? fmtNum(ph.d) : "", "decimal", "公里") + inp("m", s.t != null ? fmtMin(s.t) : "", ph && ph.t != null ? fmtMin(ph.t) : "", "decimal", "分鐘");
   else {
     const wv = s.w != null ? fmtW(Math.abs(s.w), u) : "", wph = ph && ph.w != null ? fmtW(Math.abs(ph.w), u) : (type === "bw" ? "0" : "");
-    mid = `<div class="wbox"><button class="pm" type="button" data-act="w-step" data-dir="-1" ${ds} aria-label="減少重量">−</button>${inp("w", wv, wph, "decimal", "重量")}<button class="pm" type="button" data-act="w-step" data-dir="1" ${ds} aria-label="增加重量">＋</button></div>` +
-      inp("r", s.r != null ? s.r : "", ph && ph.r != null ? ph.r : "", "numeric", "次數");
+    mid = box("w-step", inp("w", wv, wph, "decimal", "重量"), "重量") + box("r-step", inp("r", s.r != null ? s.r : "", ph && ph.r != null ? ph.r : "", "numeric", "次數"), "次數");
   }
   const cls = type === "time" ? " t1" : type === "dist" ? " t2" : "";
   const more = open ? `<div class="smore">
@@ -1065,32 +1341,43 @@ function setRow(e, s, i, ex, last, wNo, isPR){
   </div>` : "";
   return `<div class="srow${cls}${s.done ? " done" : ""}" id="s-${esc(s.id)}">${no}${mid}${ck}</div>${more}`;
 }
+function targetInputs(lo, hi, attrs, idp){
+  return `<span class="trange"><input class="tin" ${attrs} data-tk="lo" inputmode="numeric" autocomplete="off" aria-label="目標次數下限" id="${idp}-lo" value="${lo != null ? lo : ""}" placeholder="8"><span>–</span><input class="tin" ${attrs} data-tk="hi" inputmode="numeric" autocomplete="off" aria-label="目標次數上限" value="${hi != null ? hi : ""}" placeholder="12"><span>下</span></span>`;
+}
+function incOptions(sel){
+  const u = S.settings.unit, cur = sel ? fmtW(sel, u) : "";
+  return `<option value=""${!sel ? " selected" : ""}>預設（${S.settings.step} ${u}）</option>` + INC_OPTS[u].map(v => `<option value="${v}"${cur === String(v) ? " selected" : ""}>${v} ${u}</option>`).join("");
+}
 function restOptions(sel){
   return `<option value=""${sel == null ? " selected" : ""}>預設（${S.settings.restSec} 秒）</option>` + REST_OPTS.map(v => `<option value="${v}"${sel === v ? " selected" : ""}>${v} 秒</option>`).join("");
 }
 function renderEntry(w, e, idx, total){
   const ex = exMap().get(e.exId);
   if(!ex) return "";
-  const u = S.settings.unit, last = lastPerf(e.exId, w), open = UI.openEntry === e.id, prs = prSets(w, e.exId);
+  const u = S.settings.unit, last = lastPerf(e.exId, w), open = UI.openEntry === e.id, prs = prSets(w, e.exId), sug = suggest(w, e);
   const lastTxt = last ? `上次 ${shortDate(last.date)}　<b>${esc(compactSets(last.sets, ex, u, last.entry.assist))}</b>` : "第一次記錄這個動作";
+  const tt = targetText(e.target);
+  const sugTxt = sug ? `<div class="sug ${sug.kind}"><b>建議 ${fmtW(sug.w, u)} ${u} × ${tt} 下</b><span>${esc(sug.why)}</span></div>` : e.target ? `<div class="sug"><b>目標 ${tt} 下</b></div>` : "";
   const wl = ex.type === "bw" ? (e.assist ? `輔助 ${u}` : `加重 ${u}`) : u;
   const head = ex.type === "time" ? `<div class="shead t1"><span>組</span><span>秒</span><span></span></div>` :
     ex.type === "dist" ? `<div class="shead t2"><span>組</span><span>公里</span><span>分鐘</span><span></span></div>` :
     `<div class="shead"><span>組</span><span>${wl}</span><span>次數</span><span></span></div>`;
   let wNo = 0;
-  const rows = e.sets.map((s, i) => { if(s.kind !== "w") wNo++; return setRow(e, s, i, ex, last, wNo, prs.has(s.id)); }).join("");
+  const rows = e.sets.map((s, i) => { if(s.kind !== "w") wNo++; return setRow(e, s, i, ex, last, wNo, prs.has(s.id), sug); }).join("");
   const de = `data-e="${esc(e.id)}"`;
+  const tgt = ex.type === "wr" || ex.type === "bw" ? `<div class="field"><label for="et-${esc(e.id)}-lo">目標次數</label>${targetInputs(e.target ? e.target.lo : null, e.target ? e.target.hi : null, `data-et="1" ${de}`, `et-${esc(e.id)}`)}</div>` : "";
   const menu = open ? `<div class="emenu">
     <div class="toolbar"><button class="btn" type="button" data-act="e-move" data-dir="-1" ${de}${idx === 0 ? " disabled" : ""}>上移</button><button class="btn" type="button" data-act="e-move" data-dir="1" ${de}${idx === total - 1 ? " disabled" : ""}>下移</button>
       ${ex.type === "bw" ? `<button class="btn" type="button" data-act="e-assist" ${de} aria-pressed="${e.assist}">${e.assist ? "改回加重" : "改成輔助"}</button>` : ""}
       <button class="btn danger" type="button" data-act="e-del" ${de} style="margin-left:auto">刪除動作</button></div>
-    <div class="field"><label for="er-${esc(e.id)}">組間休息</label><select id="er-${esc(e.id)}" data-xr="${esc(ex.id)}" style="max-width:200px">${restOptions(ex.rest)}</select></div>
+    <div class="mgrid">${tgt}<div class="field"><label for="er-${esc(e.id)}">組間休息</label><select id="er-${esc(e.id)}" data-xr="${esc(ex.id)}">${restOptions(ex.rest)}</select></div></div>
     <div class="field"><label for="em-${esc(e.id)}">這個動作的備註</label><textarea id="em-${esc(e.id)}" data-ef="memo" ${de} maxlength="500">${esc(e.memo)}</textarea></div>
   </div>` : (e.memo ? `<div class="ememo">${esc(e.memo)}</div>` : "");
   return `<section class="card entry" id="e-${esc(e.id)}">
     <div class="ehead"><button class="ename-btn" type="button" data-act="ex-page" data-id="${esc(ex.id)}"><span class="ename">${esc(ex.name)}</span><span class="een">${ex.en ? esc(ex.en) + "　" : ""}<span class="tl">看趨勢</span></span></button>
       <button class="iconbtn" type="button" data-act="e-menu" ${de} aria-pressed="${open}" aria-label="動作選項">⋯</button></div>
     <div class="last">${lastTxt}</div>
+    ${sugTxt}
     ${menu}
     <div class="sets">${head}${rows}</div>
     <button class="addset" type="button" data-act="add-set" ${de}>＋ 加一組</button>
@@ -1108,6 +1395,7 @@ function renderWorkout(w){
     <details class="wmore"><summary>日期、備註與更多</summary>
       <div class="stack mt">
         <div class="field"><label for="w-date">日期</label><input id="w-date" type="date" data-wf="date" value="${esc(w.date)}" max="${today}"></div>
+        <div class="field"><label for="w-bw">當天體重 <span class="unit">${S.settings.unit}，選填</span></label><input id="w-bw" data-bwd="${esc(w.date)}" inputmode="decimal" autocomplete="off" value="${(S.bodyweights || []).some(b => b.date === w.date) ? fmtW(S.bodyweights.find(b => b.date === w.date).w, S.settings.unit) : ""}" style="max-width:140px"></div>
         <div class="field"><label for="w-memo">備註</label><textarea id="w-memo" data-wf="memo" maxlength="1000" placeholder="狀態、睡眠、場地">${esc(w.memo)}</textarea></div>
         <div class="toolbar"><button class="btn" type="button" data-act="tpl-from-w"${w.entries.length ? "" : " disabled"}>存成範本</button>${active ? "" : `<button class="btn" type="button" data-act="again" data-id="${esc(w.id)}">再做一次</button>`}
           <button class="btn danger" type="button" data-act="w-del" style="margin-left:auto">刪除這次訓練</button></div>
@@ -1174,11 +1462,33 @@ function renderHistList(){
   return html;
 }
 function renderHistory(){
-  return renderNotices() + `<div class="stack">
+  const seg = `<div class="segc" role="group" aria-label="顯示方式"><button type="button" data-act="h-view" data-v="list" aria-pressed="${UI.hView !== "cal"}">清單</button><button type="button" data-act="h-view" data-v="cal" aria-pressed="${UI.hView === "cal"}">月曆</button></div>`;
+  if(UI.hView === "cal") return renderNotices() + `<div class="stack">${seg}${renderHistCal()}</div>`;
+  return renderNotices() + `<div class="stack">${seg}
   <input class="search" type="search" id="h-q" data-q="hQ" placeholder="搜尋做過的動作" value="${esc(UI.hQ)}" autocomplete="off">
   <div class="chips scrollchips">${chip("h-part", "", "全部", !UI.hPart)}${PARTS.map(([k, l]) => chip("h-part", k, l, UI.hPart === k)).join("")}</div>
   <div id="hlist">${renderHistList()}</div>
 </div>`;
+}
+function renderHistCal(){
+  const today = todayStr(), ym = UI.calYm || today.slice(0, 7);
+  const byDate = new Map();
+  S.workouts.forEach(w => { if(w.date.slice(0, 7) === ym){ const a = byDate.get(w.date) || []; a.push(w); byDate.set(w.date, a); } });
+  const first = new Date(ym + "-01T00:00:00"), lead = (first.getDay() + 6) % 7, days = new Date(first.getFullYear(), first.getMonth() + 1, 0).getDate();
+  let cells = "";
+  for(let i = 0; i < lead; i++) cells += `<span class="cday blank"></span>`;
+  for(let d = 1; d <= days; d++){
+    const date = ym + "-" + pad(d), ws = byDate.get(date) || [], sel = UI.calDay === date;
+    cells += `<button class="cday${ws.length ? " on" : ""}${date === today ? " today" : ""}${sel ? " sel" : ""}" type="button" data-act="cal-day" data-v="${date}"${ws.length ? "" : " disabled"} aria-label="${Number(ym.slice(5))} 月 ${d} 日${ws.length ? `，${ws.length} 次訓練` : ""}"><span class="dn">${d}</span>${ws.length > 1 ? `<span class="cn">${ws.length}</span>` : ""}</button>`;
+  }
+  const dayWs = UI.calDay && UI.calDay.slice(0, 7) === ym ? (byDate.get(UI.calDay) || []) : [];
+  const n = [...byDate.values()].reduce((a, x) => a + x.length, 0);
+  return `<section class="card stack">
+    <div class="calnav"><button class="iconbtn" type="button" data-act="cal-nav" data-dir="-1" aria-label="上個月">‹</button><b>${ym.slice(0, 4)} 年 ${Number(ym.slice(5))} 月</b><button class="iconbtn" type="button" data-act="cal-nav" data-dir="1" aria-label="下個月"${ym >= today.slice(0, 7) ? " disabled" : ""}>›</button>
+      <span class="r">${n} 次${ym !== today.slice(0, 7) ? `<button class="linkbtn" type="button" data-act="cal-today">回到本月</button>` : ""}</span></div>
+    <div class="cal">${["一", "二", "三", "四", "五", "六", "日"].map(x => `<span class="cwk">${x}</span>`).join("")}${cells}</div>
+  </section>
+  ${dayWs.length ? `<div class="sec-title"><span>${dateLabel(UI.calDay)}</span></div><div class="list">${dayWs.map(w => hrow(w, false)).join("")}</div>` : `<p class="hint" style="margin:0 2px">點有標記的日期看那天的訓練。</p>`}`;
 }
 
 function renderExList(){
@@ -1210,7 +1520,9 @@ function renderExForm(){
     <div><div class="lbl">部位</div><div class="seg mt-s" role="radiogroup" aria-label="部位">${PARTS.map(([k, l]) => `<label><input type="radio" name="x-part" data-xf="part" value="${k}"${d.part === k ? " checked" : ""}><span>${l}</span></label>`).join("")}</div></div>
     <div><div class="lbl">記錄方式</div><div class="seg mt-s" role="radiogroup" aria-label="記錄方式">${TYPES.map(([k, l]) => `<label><input type="radio" name="x-type" data-xf="type" value="${k}"${d.type === k ? " checked" : ""}${used && d.origType !== k ? " disabled" : ""}><span>${l}</span></label>`).join("")}</div>
       ${used ? `<p class="hint">已經有紀錄的動作不能改記錄方式，避免舊資料對不上。</p>` : `<p class="hint">自體重：引體向上、雙槓等，可記加重或輔助的重量。</p>`}</div>
-    <div class="field"><label for="x-rest">組間休息</label><select id="x-rest" data-xf="rest" style="max-width:200px">${restOptions(d.rest)}</select></div>
+    <div class="mgrid"><div class="field"><label for="x-rest">組間休息</label><select id="x-rest" data-xf="rest">${restOptions(d.rest)}</select></div>
+      ${d.type === "wr" ? `<div class="field"><label for="x-inc">加重幅度</label><select id="x-inc" data-xf="inc">${incOptions(d.inc)}</select></div>` : ""}</div>
+    ${d.type === "wr" ? `<p class="hint" style="margin:-6px 0 0">有設目標次數時，進步建議每次加減這個重量，例如啞鈴可設 2 kg。</p>` : ""}
     ${d.id ? `<label class="chk"><input type="checkbox" data-xf="hidden"${d.hidden ? " checked" : ""}><span>隱藏（不出現在加入動作的清單，舊紀錄保留）</span></label>` : ""}
   </section>
   <div class="formbar">
@@ -1222,7 +1534,19 @@ function renderExForm(){
 function exModel(){
   const ex = exMap().get(UI.exId);
   if(!ex) return null;
-  const all = exSeries(ex.id), metrics = METRICS[ex.type] || METRICS.wr;
+  const all = exSeries(ex.id);
+  let metrics = METRICS[ex.type] || METRICS.wr;
+  // 自體重動作：有體重紀錄時，加上「總負重」＝當時體重＋加重（輔助為負）
+  if(ex.type === "bw"){
+    const has = (S.bodyweights || []).length > 0;
+    all.forEach(p => {
+      p.load = null;
+      const b = has ? bwAt(p.date) : null;
+      if(b == null) return;
+      p.sets.forEach(s => { if(s.kind === "w" || !(s.r > 0)) return; const v = b + (s.w || 0); if(p.load == null || v > p.load) p.load = v; });
+    });
+    if(has) metrics = metrics.concat([["load", "總負重"]]);
+  }
   const k = metrics.some(m => m[0] === UI.exMetric) ? UI.exMetric : metrics[0][0];
   const rg = RANGES.find(r => r[0] === UI.exRange) || RANGES[1];
   const from = rg[2] ? addMonths(todayStr(), -rg[2]) : "";
@@ -1239,7 +1563,7 @@ function renderExChart(){
   const m = exModel();
   return m && m.pts.length ? renderChart(m.pts, m.k, S.settings.unit, m.sel, m.prIds) : "";
 }
-function renderChart(pts, k, unit, sel, prIds){
+function renderChart(pts, k, unit, sel, prIds, act){
   const W = Math.max(240, Math.round(UI.chartW || 340)), H = 210, L = 8, R = 48, T = 28, B = 26;
   const lower = k === "pace", vals = pts.map(p => dispVal(k, p[k], unit));
   const tk = niceTicks(Math.min(...vals), Math.max(...vals), 3, k === "maxR" || k === "totR");
@@ -1269,11 +1593,11 @@ function renderChart(pts, k, unit, sel, prIds){
   const selMark = sel >= 0 ? `<line class="cs" x1="${f1(xs[sel])}" x2="${f1(xs[sel])}" y1="${T - 8}" y2="${H - B}"/><circle class="csel" cx="${f1(xs[sel])}" cy="${f1(ys[sel])}" r="6"/>${lbl(sel, "ctv")}` : "";
   const best = pts.length > 2 && bi !== sel ? lbl(bi, "ctb") : "";
   let hit = "";
-  xs.forEach((x, i) => { const a = i ? (xs[i - 1] + x) / 2 : 0, b = i < xs.length - 1 ? (x + xs[i + 1]) / 2 : W; hit += `<rect class="chit" data-act="pt" data-i="${i}" x="${f1(a)}" y="0" width="${f1(Math.max(0, b - a))}" height="${H}"/>`; });
+  xs.forEach((x, i) => { const a = i ? (xs[i - 1] + x) / 2 : 0, b = i < xs.length - 1 ? (x + xs[i + 1]) / 2 : W; hit += `<rect class="chit" data-act="${act || "pt"}" data-i="${i}" x="${f1(a)}" y="0" width="${f1(Math.max(0, b - a))}" height="${H}"/>`; });
   return `<svg class="chart" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="趨勢圖">${g}${area}${dots}${best}${selMark}${xl}${hit}</svg>`;
 }
 function prTiles(ex, all, u){
-  const defs = { wr: [["maxW", "最大重量"], ["e1rm", "估算 1RM"], ["vol", "單次訓練量"]], bw: [["maxR", "單組最多"], ["totR", "單次總次數"]], time: [["maxT", "最長一組"]], dist: [["maxD", "最長距離"], ["pace", "最快配速"]] }[ex.type] || [];
+  const defs = { wr: [["maxW", "最大重量"], ["e1rm", "估算 1RM"], ["vol", "單次訓練量"]], bw: [["maxR", "單組最多"], ["totR", "單次總次數"], ["load", "最大總負重"]], time: [["maxT", "最長一組"]], dist: [["maxD", "最長距離"], ["pace", "最快配速"]] }[ex.type] || [];
   return defs.map(([k, l]) => {
     let b = null;
     all.forEach(p => { if(p[k] == null) return; if(!b || (k === "pace" ? p[k] < b[k] : p[k] > b[k])) b = p; });
@@ -1299,7 +1623,7 @@ function renderExPage(){
     const p = pts[sel], ws = p.sets.filter(s => s.kind !== "w");
     info = `<div class="ptinfo"><div class="l"><div class="pd">${dateLabel(p.date)}${m.prIds.has(p.wid) ? `<span class="prb in">PR</span>` : ""}</div><div class="ps">${esc(compactSets(ws.length ? ws : p.sets, ex, u, p.assist))}</div></div><div class="r"><b>${esc(metricText(k, p[k], u))}</b><button class="linkbtn" type="button" data-act="goto-w" data-id="${esc(p.wid)}">看這次訓練</button></div></div>`;
   }
-  const chart = pts.length ? `<div id="chartbox" class="chartbox">${renderChart(pts, k, u, sel, m.prIds)}</div>` : `<div class="card empty-s">這段期間沒有紀錄。<button class="linkbtn" type="button" data-act="ex-range" data-v="all">看全部</button></div>`;
+  const chart = pts.length ? `<div class="chartbox" data-chart="ex">${renderChart(pts, k, u, sel, m.prIds)}</div>` : `<div class="card empty-s">這段期間沒有紀錄。<button class="linkbtn" type="button" data-act="ex-range" data-v="all">看全部</button></div>`;
   const recs = all.slice().reverse(), shown = recs.slice(0, UI.recLimit);
   const recRows = shown.map(p => { const ws = p.sets.filter(s => s.kind !== "w"); return `<div class="rrow"><span class="rd">${shortDate(p.date)}</span><span class="rs">${esc(compactSets(ws.length ? ws : p.sets, ex, u, p.assist))}</span></div>`; }).join("");
   return `<div class="stack">${head}
@@ -1316,10 +1640,10 @@ function renderTpl(){
   const rows = d.items.map((it, i) => {
     const ex = map.get(it.exId);
     if(!ex) return "";
+    const tg = ex.type === "wr" || ex.type === "bw" ? targetInputs(it.lo, it.hi, `data-ti="${i}"`, `ti-${i}`) : "";
     return `<div class="tprow"><div class="l"><div class="nm">${esc(ex.name)}</div><div class="sub2">${esc(ex.en || label(PARTS, ex.part))}</div></div>
-      <button class="iconbtn" type="button" data-act="ti-del" data-i="${i}" aria-label="移除">×</button>
-      <div class="stepper"><button type="button" data-act="ti-sets" data-i="${i}" data-dir="-1" aria-label="少一組"${it.sets <= 1 ? " disabled" : ""}>−</button><span>${it.sets} 組</span><button type="button" data-act="ti-sets" data-i="${i}" data-dir="1" aria-label="多一組"${it.sets >= 10 ? " disabled" : ""}>＋</button></div>
-      <div class="tpm"><button class="iconbtn" type="button" data-act="ti-move" data-i="${i}" data-dir="-1" aria-label="上移"${i === 0 ? " disabled" : ""}>↑</button><button class="iconbtn" type="button" data-act="ti-move" data-i="${i}" data-dir="1" aria-label="下移"${i === d.items.length - 1 ? " disabled" : ""}>↓</button></div></div>`;
+      <div class="tpm"><button class="iconbtn" type="button" data-act="ti-move" data-i="${i}" data-dir="-1" aria-label="上移"${i === 0 ? " disabled" : ""}>↑</button><button class="iconbtn" type="button" data-act="ti-move" data-i="${i}" data-dir="1" aria-label="下移"${i === d.items.length - 1 ? " disabled" : ""}>↓</button><button class="iconbtn" type="button" data-act="ti-del" data-i="${i}" aria-label="移除">×</button></div>
+      <div class="tpctl"><div class="stepper"><button type="button" data-act="ti-sets" data-i="${i}" data-dir="-1" aria-label="少一組"${it.sets <= 1 ? " disabled" : ""}>−</button><span>${it.sets} 組</span><button type="button" data-act="ti-sets" data-i="${i}" data-dir="1" aria-label="多一組"${it.sets >= 10 ? " disabled" : ""}>＋</button></div>${tg ? `<span class="tlab">目標</span>${tg}` : ""}</div></div>`;
   }).join("");
   return `<div class="form">
   <div class="toolbar"><h2>${d.id ? "編輯範本" : "新增範本"}</h2></div>
@@ -1328,7 +1652,7 @@ function renderTpl(){
   <div class="sec-title"><span>動作</span><span class="r">${d.items.length} 個</span></div>
   ${d.items.length ? `<div class="list">${rows}</div>` : `<div class="card empty-s">還沒有動作，按下面的「＋ 加入動作」。</div>`}
   <button class="addex" type="button" data-act="tpl-add">＋ 加入動作</button>
-  <p class="hint" style="margin:0 2px">開始訓練時，每個動作的重量和次數會從上次的紀錄帶入。</p>
+  <p class="hint" style="margin:0 2px">目標次數可以填範圍（8–12）或只填一個數字。有目標的重量類動作，訓練時會依上次的表現建議重量。</p>
   <div class="formbar">${d.id ? `<button class="btn danger" type="button" data-act="tpl-del">刪除範本</button>` : ""}<div class="r"><button class="btn" type="button" data-act="tpl-cancel">取消</button><button class="btn solid" type="button" data-act="tpl-save">儲存</button></div></div>
 </div>`;
 }
@@ -1388,6 +1712,7 @@ function renderMain(){
   if(UI.view === "expage" && UI.exId && exMap().get(UI.exId)) return renderExPage();
   if(UI.tab === "settings") return renderSettings();
   if(UI.tab === "ex") return renderExercises();
+  if(UI.tab === "stats") return renderStatsPage();
   if(UI.tab === "history"){
     const w = UI.view === "workout" ? curWorkout() : null;
     return w ? renderWorkout(w) : renderHistory();
@@ -1401,10 +1726,10 @@ function updW(data, wid, fn){
   return { ...data, workouts: data.workouts.map(w => { if(w.id !== wid) return w; const c = JSON.parse(JSON.stringify(w)); fn(c); c.updated = Date.now(); return c; }) };
 }
 function newSets(n){ return Array.from({ length: Math.max(1, Math.min(10, n)) }, () => normalizeSet({})); }
-function addEntry(data, wid, exId, nSets){
+function addEntry(data, wid, exId, nSets, target){
   const w = data.workouts.find(x => x.id === wid); if(!w) return { data, eid: null };
-  const prevS = S; S = data; const last = lastPerf(exId, w); S = prevS;
-  const e = normalizeEntry({ exId }); e.sets = newSets(nSets || (last ? last.sets.length : 1));
+  const prevS = S; S = data; const last = lastPerf(exId, w), lt = lastTarget(exId, w); S = prevS;
+  const e = normalizeEntry({ exId, target: target || lt }); e.sets = newSets(nSets || (last ? last.sets.length : 1));
   if(last && last.entry.assist) e.assist = true;
   return { data: updW(data, wid, c => c.entries.push(e)), eid: e.id };
 }
@@ -1412,7 +1737,7 @@ function newWorkoutFrom(data, items, now){
   const w = normalizeWorkout({ date: ymd(new Date(now)), start: now, created: now, updated: now });
   let next = { ...data, workouts: data.workouts.concat([w]), active: w.id };
   const ids = new Set(data.exercises.map(x => x.id));
-  items.forEach(it => { if(ids.has(it.exId)) next = addEntry(next, w.id, it.exId, it.sets).data; });
+  items.forEach(it => { if(ids.has(it.exId)) next = addEntry(next, w.id, it.exId, it.sets, normTarget(it)).data; });
   return { data: next, wid: w.id };
 }
 function finishWorkout(data, wid, now){
@@ -1441,11 +1766,12 @@ function afterRender(){
   if(UI.scrollTo){ const el = $(UI.scrollTo); UI.scrollTo = ""; if(el && el.scrollIntoView){ try{ el.scrollIntoView({ block: "start" }); window.scrollBy(0, -12); }catch(e){} } }
   fitChart();
 }
+function renderChartFor(key){ return key === "bw" ? renderBWChart() : renderExChart(); }
 function fitChart(){
-  const cb = $("#chartbox");
-  if(!cb) return;
-  const w = cb.clientWidth;
-  if(w && Math.abs(w - UI.chartW) > 2){ UI.chartW = w; cb.innerHTML = renderExChart(); }
+  document.querySelectorAll("[data-chart]").forEach(cb => {
+    const w = cb.clientWidth;
+    if(w && Math.abs(w - UI.chartW) > 2){ UI.chartW = w; cb.innerHTML = renderChartFor(cb.dataset.chart); }
+  });
 }
 function toast(msg, o){
   o = o || {};
@@ -1481,7 +1807,8 @@ function setTab(t){
   UI.openSet = null; UI.openEntry = null; UI.imp = null; UI.impConfirm = false;
   render(); window.scrollTo(0, 0);
 }
-function exSig(){ const d = UI.exDraft; return d ? JSON.stringify([d.name, d.en, d.part, d.type, d.hidden, d.rest]) : ""; }
+function exSig(){ const d = UI.exDraft; return d ? JSON.stringify([d.name, d.en, d.part, d.type, d.hidden, d.rest, d.inc]) : ""; }
+function tplSig(){ const d = UI.tplDraft; return d ? JSON.stringify([d.name, d.items]) : ""; }
 function tplSig(){ const d = UI.tplDraft; return d ? JSON.stringify([d.name, d.items]) : ""; }
 function confirmLeave(){
   const dirty = (UI.view === "exform" && exSig() !== UI.snap) || (UI.tplDraft && ["tpl", "pick", "exform"].includes(UI.view) && tplSig() !== UI.tplSnap);
@@ -1490,8 +1817,8 @@ function confirmLeave(){
 }
 function openExForm(id, from, name){
   const x = id ? exMap().get(id) : null;
-  UI.exDraft = x ? { id: x.id, name: x.name, en: x.en, part: x.part, type: x.type, origType: x.type, hidden: x.hidden, builtin: x.builtin, rest: x.rest } :
-    { id: "", name: name || "", en: "", part: UI.pickPart || UI.exPart || "chest", type: "wr", origType: "", hidden: false, builtin: false, rest: null };
+  UI.exDraft = x ? { id: x.id, name: x.name, en: x.en, part: x.part, type: x.type, origType: x.type, hidden: x.hidden, builtin: x.builtin, rest: x.rest, inc: x.inc } :
+    { id: "", name: name || "", en: "", part: UI.pickPart || UI.exPart || "chest", type: "wr", origType: "", hidden: false, builtin: false, rest: null, inc: null };
   UI.exErr = ""; UI.exFrom = from || ""; UI.view = "exform"; UI.snap = exSig(); UI.listY = window.scrollY;
   render(); window.scrollTo(0, 0);
 }
@@ -1506,13 +1833,13 @@ function saveEx(){
   if(!name){ UI.exErr = "請填名稱。"; UI.focus = "#x-name"; render(); return; }
   const dup = S.exercises.find(x => x.id !== d.id && norm(x.name) === norm(name));
   if(dup){ UI.exErr = `已經有「${dup.name}」${dup.hidden ? "（已隱藏，可到動作分頁取消隱藏）" : ""}。`; UI.focus = "#x-name"; render(); return; }
-  const now = Date.now(), rest = REST_OPTS.includes(d.rest) ? d.rest : null;
+  const now = Date.now(), rest = REST_OPTS.includes(d.rest) ? d.rest : null, inc = numOr(d.inc, 0.1, 50);
   let exs, id = d.id;
   if(id){
     const used = usage(id);
-    exs = S.exercises.map(x => x.id === id ? { ...x, name, en: str(d.en, 80), part: d.part, type: used ? x.type : d.type, hidden: !!d.hidden, rest, updated: now } : x);
+    exs = S.exercises.map(x => x.id === id ? { ...x, name, en: str(d.en, 80), part: d.part, type: used ? x.type : d.type, hidden: !!d.hidden, rest, inc, updated: now } : x);
   } else {
-    const x = normalizeExercise({ name, en: d.en, part: d.part, type: d.type, rest, created: now, updated: now });
+    const x = normalizeExercise({ name, en: d.en, part: d.part, type: d.type, rest, inc, created: now, updated: now });
     id = x.id; exs = S.exercises.concat([x]);
   }
   let next = { ...S, exercises: exs }, eid = null;
@@ -1522,7 +1849,7 @@ function saveEx(){
   if(!persist(next)) return;
   UI.exDraft = null; UI.exErr = "";
   if(eid){ UI.view = UI.tab === "history" ? "workout" : "main"; UI.pickQ = ""; UI.scrollTo = "#e-" + cssId(eid); render(); toast(`已新增並加入「${name}」`); return; }
-  if(toTpl){ UI.tplDraft.items.push({ exId: id, sets: 3 }); UI.pickFor = ""; UI.pickQ = ""; UI.view = "tpl"; render(); toast(`已新增並加入「${name}」`); return; }
+  if(toTpl){ UI.tplDraft.items.push({ exId: id, sets: 3, lo: null, hi: null }); UI.pickFor = ""; UI.pickQ = ""; UI.view = "tpl"; render(); toast(`已新增並加入「${name}」`); return; }
   if(UI.exFrom === "page"){ UI.view = "expage"; render(); window.scrollTo(0, 0); toast("已儲存"); return; }
   UI.view = UI.exFrom === "pick" ? "pick" : "main"; render(); if(UI.view === "main") window.scrollTo(0, UI.listY || 0); toast(d.id ? "已儲存" : `已新增「${name}」`);
 }
@@ -1545,9 +1872,9 @@ function startWorkout(){
 }
 function findSet(w, eid, sid){ const e = w && w.entries.find(x => x.id === eid); const s = e && e.sets.find(x => x.id === sid); return { e, s }; }
 function phFor(w, e, sid){
-  const last = lastPerf(e.exId, w); if(!last) return null;
-  const i = e.sets.findIndex(x => x.id === sid);
-  return last.sets[Math.min(Math.max(i, 0), last.sets.length - 1)];
+  const i = e.sets.findIndex(x => x.id === sid), s = e.sets[i];
+  if(!s) return null;
+  return placeholderFor(e, s, Math.max(i, 0), lastPerf(e.exId, w), suggest(w, e));
 }
 function updateSum(){ const w = curWorkout(), el = $("#wsum"); if(w && el) el.innerHTML = renderStats(w); }
 
@@ -1589,6 +1916,18 @@ function stepWeight(btn){
   const v = fromUnit(cur, u) * (ex.type === "bw" && e.assist ? -1 : 1);
   if(persist(updW(S, w.id, c => { const r = findSet(c, e.id, s.id); if(r.s) r.s.w = v; }))){
     const inp = document.querySelector(`#s-${cssId(s.id)} [data-sf="w"]`); if(inp) inp.value = fmtW(Math.abs(v), u);
+    updateSum();
+  }
+}
+function stepReps(btn){
+  const w = curWorkout(); if(!w) return;
+  const { e, s } = findSet(w, btn.dataset.e, btn.dataset.s); if(!s) return;
+  const dir = Number(btn.dataset.dir), ph = phFor(w, e, s.id);
+  const base = s.r != null ? s.r : ph && ph.r != null ? ph.r : null;
+  if(base == null && dir < 0) return;
+  const v = Math.max(0, Math.min(9999, (base == null ? 0 : base) + dir));
+  if(persist(updW(S, w.id, c => { const r = findSet(c, e.id, s.id); if(r.s) r.s.r = v; }))){
+    const inp = document.querySelector(`#s-${cssId(s.id)} [data-sf="r"]`); if(inp) inp.value = String(v);
     updateSum();
   }
 }
@@ -1731,6 +2070,41 @@ function startFrom(items, name){
   UI.tab = "train"; UI.view = "main"; UI.wid = null; UI.openSet = null; UI.openEntry = null; UI.newDate = "";
   render(); window.scrollTo(0, 0); toast(`已從「${name}」開始`);
 }
+function rerender(){ const y = window.scrollY; render(); window.scrollTo(0, y); }
+function readTarget(t){
+  const wrap = t.closest(".trange"); if(!wrap) return null;
+  const v = k => { const el = wrap.querySelector(`[data-tk="${k}"]`); return el ? el.value : ""; };
+  return normTarget({ lo: v("lo"), hi: v("hi") });
+}
+function onEntryTarget(t){
+  const w = curWorkout(); if(!w) return;
+  const e0 = w.entries.find(x => x.id === t.dataset.e); if(!e0) return;
+  const tg = readTarget(t);
+  if(JSON.stringify(tg) === JSON.stringify(e0.target)) return;
+  if(!persist(updW(S, w.id, c => { const x = c.entries.find(y => y.id === e0.id); if(x) x.target = tg; }))) return;
+  // 還在同一組目標欄位裡輸入時先不重繪，避免點下一格被吃掉
+  setTimeout(() => { const a = document.activeElement; if(a && a.closest && a.closest(`#e-${cssId(e0.id)} .trange`)) return; rerender(); }, 0);
+}
+function saveBW(){
+  const dEl = $("#bw-date"), wEl = $("#bw-w"); if(!dEl || !wEl) return;
+  const date = dEl.value, u = S.settings.unit, n = numOr(wEl.value, 1, u === "lb" ? 880 : 400);
+  if(!isDate(date) || date > todayStr()){ toast("日期不正確"); return; }
+  const kg = n == null ? null : fromUnit(n, u);
+  if(kg == null || kg < 20){ wEl.classList.add("err"); toast("請輸入體重"); return; }
+  const had = (S.bodyweights || []).some(b => b.date === date);
+  if(!persist(upsertBW(S, date, kg))) return;
+  UI.bwSel = null; rerender(); toast(`${had ? "已更新" : "已記錄"} ${shortDate(date)} 的體重 ${fmtW(kg, u)} ${u}`);
+}
+function onWorkoutBW(t){
+  const w = curWorkout(); if(!w) return;
+  const u = S.settings.unit, raw = t.value.trim(), date = t.dataset.bwd;
+  const old = (S.bodyweights || []).find(b => b.date === date);
+  if(raw === ""){ if(old && persist(upsertBW(S, date, null))) toast(`已移除 ${shortDate(date)} 的體重`); return; }
+  const n = numOr(raw, 1, u === "lb" ? 880 : 400), kg = n == null ? null : fromUnit(n, u);
+  if(kg == null || kg < 20){ t.value = old ? fmtW(old.w, u) : ""; toast("請輸入正確的體重"); return; }
+  if(old && Math.abs(old.w - kg) < 1e-6) return;
+  if(persist(upsertBW(S, date, kg))){ t.value = fmtW(kg, u); toast(`已記錄體重 ${fmtW(kg, u)} ${u}`); }
+}
 function addSet(eid){
   const w = curWorkout(); if(!w) return;
   const e = w.entries.find(x => x.id === eid); if(!e) return;
@@ -1839,7 +2213,7 @@ function onClick(e){
       else if(a === "ti-del") d.items.splice(i, 1);
       else { const j = i + Number(b.dataset.dir); if(j < 0 || j >= d.items.length) return; d.items[i] = d.items[j]; d.items[j] = it; }
       if(UI.tplErr === "items" && d.items.length) UI.tplErr = "";
-      const y = window.scrollY; render(); window.scrollTo(0, y); return;
+      rerender(); return;
     }
     case "pick": UI.pickFor = ""; UI.view = "pick"; UI.pickQ = ""; UI.pickPart = ""; UI.workY = window.scrollY; render(); window.scrollTo(0, 0); return;
     case "pick-close":
@@ -1850,7 +2224,10 @@ function onClick(e){
       const ex = exMap().get(id); if(!ex) return;
       if(UI.pickFor === "tpl"){
         const d = UI.tplDraft; if(!d) return;
-        if(!d.items.some(i => i.exId === id)){ const ser = exSeries(id), lp = ser[ser.length - 1]; d.items.push({ exId: id, sets: lp ? Math.max(1, Math.min(10, lp.sets.filter(s => s.kind !== "w").length || lp.sets.length)) : 3 }); }
+        if(!d.items.some(i => i.exId === id)){
+          const ser = exSeries(id), lp = ser[ser.length - 1], tg = lastTarget(id, { id: "", date: "9999-12-31", created: Infinity, start: null });
+          d.items.push({ exId: id, sets: lp ? Math.max(1, Math.min(10, lp.sets.filter(s => s.kind !== "w").length || lp.sets.length)) : 3, lo: tg ? tg.lo : null, hi: tg ? tg.hi : null });
+        }
         if(UI.tplErr === "items") UI.tplErr = "";
         UI.pickFor = ""; UI.view = "tpl"; render(); toast(`已加入「${ex.name}」`); return;
       }
@@ -1871,12 +2248,12 @@ function onClick(e){
     }
     case "xp-back": { const bk = UI.exBack || { view: "main", y: 0 }; UI.view = bk.view === "expage" ? "main" : bk.view; UI.exId = null; render(); window.scrollTo(0, bk.y || 0); return; }
     case "xp-edit": openExForm(UI.exId, "page"); return;
-    case "xp-more": UI.recLimit += 30; { const y = window.scrollY; render(); window.scrollTo(0, y); } return;
+    case "xp-more": UI.recLimit += 30; rerender(); return;
     case "ex-metric": case "ex-range": {
       if(a === "ex-metric") UI.exMetric = b.dataset.v; else UI.exRange = b.dataset.v;
-      UI.ptSel = null; const y = window.scrollY; render(); window.scrollTo(0, y); return;
+      UI.ptSel = null; rerender(); return;
     }
-    case "pt": { UI.ptSel = Number(b.dataset.i); const y = window.scrollY; render(); window.scrollTo(0, y); return; }
+    case "pt": UI.ptSel = Number(b.dataset.i); rerender(); return;
     case "ex-cancel": if(confirmLeave()) closeExForm(); return;
     case "ex-save": saveEx(); return;
     case "ex-del": deleteEx(); return;
@@ -1904,6 +2281,7 @@ function onClick(e){
     case "set-more": UI.openSet = UI.openSet === b.dataset.s ? null : b.dataset.s; render(); return;
     case "set-done": toggleDone(b); return;
     case "w-step": stepWeight(b); return;
+    case "r-step": stepReps(b); return;
     case "del-set": {
       const w = curWorkout(); if(!w) return;
       UI.openSet = null;
@@ -1914,9 +2292,24 @@ function onClick(e){
     case "rest-plus": adjustRest(15); return;
     case "rest-skip": stopRest(); return;
     case "rest-test": ensureAudio(); beep(); return;
+    case "h-view": UI.hView = b.dataset.v === "cal" ? "cal" : "list"; UI.calDay = ""; render(); return;
+    case "cal-nav": { const t = todayStr().slice(0, 7), n = shiftMonth(UI.calYm || t, Number(b.dataset.dir)); UI.calYm = n > t ? t : n; UI.calDay = ""; rerender(); return; }
+    case "cal-today": UI.calYm = ""; UI.calDay = ""; rerender(); return;
+    case "cal-day": {
+      const ws = S.workouts.filter(w => w.date === b.dataset.v);
+      if(ws.length === 1){ const w = ws[0]; if(w.id === S.active){ UI.tab = "train"; UI.view = "main"; } else { UI.view = "workout"; UI.wid = w.id; UI.histY = window.scrollY; } render(); window.scrollTo(0, 0); return; }
+      UI.calDay = b.dataset.v; rerender(); return;
+    }
     case "h-part": UI.hPart = UI.hPart === b.dataset.v ? "" : b.dataset.v; UI.hLimit = 40; render(); return;
     case "h-clear": UI.hPart = ""; UI.hQ = ""; UI.hLimit = 40; render(); return;
     case "h-more": UI.hLimit += 60; { const el = $("#hlist"); if(el) el.innerHTML = renderHistList(); } return;
+    case "wk": UI.wkOff = Math.min(0, UI.wkOff + Number(b.dataset.dir)); rerender(); return;
+    case "mo": { const t = todayStr().slice(0, 7), n = shiftMonth(UI.moYm || t, Number(b.dataset.dir)); UI.moYm = n > t ? t : n; rerender(); return; }
+    case "bw-save": saveBW(); return;
+    case "bw-del": { const d = b.dataset.v, old = (S.bodyweights || []).find(x => x.date === d); if(!old) return; UI.bwSel = null; persistUndoable(upsertBW(S, d, null), `已刪除 ${shortDate(d)} 的體重`); return; }
+    case "bw-range": UI.bwRange = b.dataset.v; UI.bwSel = null; rerender(); return;
+    case "bw-pt": { UI.bwSel = Number(b.dataset.i); const cb = document.querySelector('[data-chart="bw"]'); if(cb) cb.innerHTML = renderBWChart(); return; }
+    case "bw-more": UI.bwLimit += 30; rerender(); return;
     case "ex-part": UI.exPart = UI.exPart === b.dataset.v ? "" : b.dataset.v; render(); return;
     case "export": exportBackup(false); return;
     case "export-dl": exportBackup(true); return;
@@ -1935,6 +2328,7 @@ function onInput(e){
     if(target){ const el = $(target[0]); if(el) el.innerHTML = target[1](); }
     return;
   }
+  if(t.dataset.ti != null && UI.tplDraft){ const it = UI.tplDraft.items[Number(t.dataset.ti)]; if(it) it[t.dataset.tk === "hi" ? "hi" : "lo"] = numOr(t.value, 1, 100, true); return; }
   if(t.dataset.tf === "name" && UI.tplDraft){ UI.tplDraft.name = t.value; if(UI.tplErr === "name"){ UI.tplErr = ""; t.classList.remove("err"); } return; }
   if(t.dataset.xf && UI.exDraft && (t.dataset.xf === "name" || t.dataset.xf === "en")){
     UI.exDraft[t.dataset.xf] = t.value;
@@ -1944,6 +2338,9 @@ function onInput(e){
 function onChange(e){
   const t = e.target;
   if(t.dataset.sf){ onSetField(t); return; }
+  if(t.dataset.et){ onEntryTarget(t); return; }
+  if(t.dataset.bwd != null){ onWorkoutBW(t); return; }
+  if(t.dataset.ti != null) return;
   if(t.dataset.sk === "kind"){
     const w = curWorkout(); if(!w) return;
     const { s } = findSet(w, t.dataset.e, t.dataset.s); if(!s || s.kind === t.value) return;
@@ -1978,7 +2375,8 @@ function onChange(e){
     const f = t.dataset.xf;
     if(f === "hidden"){ UI.exDraft.hidden = t.checked; return; }
     if(f === "rest"){ UI.exDraft.rest = REST_OPTS.includes(Number(t.value)) ? Number(t.value) : null; return; }
-    if(f === "part" || f === "type"){ if(UI.exDraft[f] === t.value) return; UI.exDraft[f] = t.value; return; }
+    if(f === "inc"){ const v = Number(t.value); UI.exDraft.inc = t.value && INC_OPTS[S.settings.unit].includes(v) ? fromUnit(v, S.settings.unit) : null; return; }
+    if(f === "part" || f === "type"){ if(UI.exDraft[f] === t.value) return; UI.exDraft[f] = t.value; if(f === "type") rerender(); return; }
     return;
   }
   if(t.dataset.file === "import"){ const f = t.files && t.files[0]; t.value = ""; handleImportFile(f); return; }
@@ -2009,6 +2407,7 @@ function onChange(e){
 }
 function onKey(e){
   const t = e.target;
+  if(e.key === "Enter" && t.id === "bw-w"){ if(e.isComposing || e.keyCode === 229) return; e.preventDefault(); saveBW(); return; }
   if(e.key === "Enter" && t.classList && t.classList.contains("num")){
     if(e.isComposing || e.keyCode === 229) return;
     e.preventDefault();

@@ -75,7 +75,8 @@ def seed(n, active=True):
            {"id": "c-hid", "name": "隱藏的動作", "part": "core", "type": "wr", "hidden": True, "created": 1, "updated": 1}]
     tpls = [{"id": "t1", "name": "推日", "items": [{"exId": "b-bench", "sets": 4}, {"exId": "b-ohp", "sets": 3}, {"exId": "b-pushdown", "sets": 3}], "created": 1, "updated": 1},
             {"id": "t2", "name": "很長的範本名稱測試 Leg Day Heavy Squat Focus", "items": [{"exId": "b-squat", "sets": 5}, {"exId": "c-long", "sets": 3}], "created": 1, "updated": 1}]
-    return {"schema": 2, "exercises": exs, "workouts": ws, "templates": tpls, "active": "wa" if active else None, "settings": {"unit": "kg", "step": 2.5, "lastBackup": 0}}
+    bws = [{"date": (today - datetime.timedelta(days=d)).isoformat(), "w": 72 + (d % 7) * 0.3 - d * 0.02, "updated": 1} for d in range(0, 90, 3)]
+    return {"schema": 3, "bodyweights": bws, "exercises": exs, "workouts": ws, "templates": tpls, "active": "wa" if active else None, "settings": {"unit": "kg", "step": 2.5, "lastBackup": 0}}
 
 
 def data_of(page):
@@ -112,11 +113,17 @@ def overview(browser, url, base, W, scheme, shots, tag):
     page.click("[data-act=pick]")
     check(page, f"{where} 加入動作")
     page.click("[data-act=pick-close]")
-    for t, name in [("history", "歷史"), ("ex", "動作"), ("settings", "設定")]:
+    for t, name in [("history", "歷史"), ("stats", "統計"), ("ex", "動作"), ("settings", "設定")]:
         go_tab(page, t)
         check(page, f"{where} {name}")
-        if shots and t == "history":
-            page.screenshot(path=os.path.join(shots, f"{tag}-history.png"), full_page=False)
+        if shots and t in ("history", "stats"):
+            page.screenshot(path=os.path.join(shots, f"{tag}-{t}.png"), full_page=t == "stats")
+    go_tab(page, "history")
+    page.click("[data-act=h-view][data-v=cal]")
+    check(page, f"{where} 月曆")
+    if shots:
+        page.screenshot(path=os.path.join(shots, f"{tag}-cal.png"), full_page=False)
+    page.click("[data-act=h-view][data-v=list]")
     go_tab(page, "history")
     page.click("[data-act=open-w] >> nth=1")
     check(page, f"{where} 歷史訓練")
@@ -452,6 +459,107 @@ def flow_v02(browser, url, base, shots):
     ctx.close()
 
 
+def flow_v03(browser, url, base, shots):
+    """v0.3：次數 −／＋、目標與建議、範本目標、加重幅度、統計分頁、體重、總負重、月曆。"""
+    ctx = browser.new_context(viewport={"width": 390, "height": 860})
+    page = ctx.new_page()
+    errs, reqs = [], []
+    watch(page, errs, reqs, base)
+    page.goto(url)
+    d0 = seed(12)
+    d0["bodyweights"] = []
+    page.evaluate(f"d => localStorage.setItem('{KEY}', JSON.stringify(d))", d0)
+    page.reload()
+    # 次數 −／＋
+    ph = page.get_attribute("[data-sf=r] >> nth=1", "placeholder")
+    page.click("[data-act=r-step][data-dir='1'] >> nth=1")
+    ok(page.input_value("[data-sf=r] >> nth=1") == str(int(ph or 0) + 1), f"次數 ＋ 從提示數字加 1：{ph} → {page.input_value('[data-sf=r] >> nth=1')}")
+    page.click("[data-act=r-step][data-dir='-1'] >> nth=1")
+    ok(page.input_value("[data-sf=r] >> nth=1") == str(int(ph or 0)), "次數 −")
+    page.click("[data-act=r-step][data-dir='-1'] >> nth=2")
+    ok(page.input_value("[data-sf=r] >> nth=2") == str(int(page.get_attribute("[data-sf=r] >> nth=2", "placeholder") or 0) - 1), "空白時按 − 從提示數字減 1")
+    # 目標次數 → 建議
+    page.click("[data-act=e-menu] >> nth=0")
+    page.fill(".entry >> nth=0 >> [data-tk=lo]", "8")
+    page.fill(".entry >> nth=0 >> [data-tk=hi]", "12")
+    page.locator(".entry >> nth=0 >> [data-tk=hi]").blur()
+    page.wait_for_timeout(50)
+    t = next(e for e in data_of(page)["workouts"] if e["id"] == "wa")["entries"][0]["target"]
+    ok(t == {"lo": 8, "hi": 12}, f"目標存檔：{t}")
+    ok(page.locator(".entry >> nth=0 >> .sug").count() == 1 and "建議" in page.inner_text(".entry >> nth=0 >> .sug"), "有目標就出現建議")
+    sug = page.inner_text(".entry >> nth=0 >> .sug")
+    page.click("[data-act=e-menu] >> nth=0")
+    check(page, "訓練（建議）")
+    if shots:
+        page.screenshot(path=os.path.join(shots, "v03-train.png"), full_page=False)
+    # 加重幅度：臥推設 5 kg
+    page.click(".ename-btn >> nth=0")
+    page.click("[data-act=xp-edit]")
+    page.select_option("#x-inc", "5")
+    page.click("[data-act=ex-save]")
+    ok(next(x for x in data_of(page)["exercises"] if x["id"] == "b-bench").get("inc") == 5, "加重幅度存檔")
+    page.click("[data-act=xp-back]")
+    ok(page.inner_text(".entry >> nth=0 >> .sug") != sug or "維持" in sug, "改加重幅度後建議跟著變")
+    # 體重：訓練頁填當天體重
+    page.click("text=日期、備註與更多")
+    page.fill("#w-bw", "73.5")
+    page.locator("#w-bw").blur()
+    page.wait_for_timeout(50)
+    ok(any(b["w"] == 73.5 for b in data_of(page)["bodyweights"]), "訓練頁記錄體重")
+    # 範本目標
+    page.click("[data-act=finish]")
+    page.click("[data-act=tpl-edit][data-id=t1]")
+    page.fill("[data-ti='0'][data-tk=lo]", "5")
+    page.fill("[data-ti='0'][data-tk=hi]", "")
+    check(page, "範本（目標）")
+    page.click("[data-act=tpl-save]")
+    t1 = next(t for t in data_of(page)["templates"] if t["id"] == "t1")
+    ok(t1["items"][0]["lo"] == 5 and t1["items"][0]["hi"] == 5, f"範本目標存檔：{t1['items'][0]}")
+    page.click("[data-act=tpl-start][data-id=t1]")
+    ok("目標" in page.inner_text(".entry >> nth=0 >> .sug") or "建議" in page.inner_text(".entry >> nth=0 >> .sug"), "從範本開始帶入目標")
+    page.click("[data-act=finish]")
+    # 統計分頁：每週、每月、體重
+    go_tab(page, "stats")
+    ok(page.locator(".prow").count() >= 14, "各部位每週與每月長條")
+    page.click("[data-act=wk][data-dir='-1']")
+    page.click("[data-act=mo][data-dir='-1']")
+    check(page, "統計（上週、上個月）")
+    page.fill("#bw-w", "72.4")
+    page.click("[data-act=bw-save]")
+    ok(len(data_of(page)["bodyweights"]) == 1 and data_of(page)["bodyweights"][0]["w"] == 72.4, "同一天再記會覆蓋")
+    page.fill("#bw-date", (datetime.date.today() - datetime.timedelta(days=5)).isoformat())
+    page.fill("#bw-w", "72")
+    page.click("[data-act=bw-save]")
+    n = len(data_of(page)["bodyweights"])
+    ok(n == 2, f"統計頁記錄體重：{n}")
+    ok(page.locator("svg.chart").count() == 1, "兩筆體重就有圖")
+    page.click("[data-act=bw-del] >> nth=0")
+    ok(len(data_of(page)["bodyweights"]) == 1, "刪除體重")
+    page.click("#toast [data-act=undo]")
+    ok(len(data_of(page)["bodyweights"]) == 2, "復原體重")
+    page.fill("#bw-w", "abc")
+    page.click("[data-act=bw-save]")
+    ok(len(data_of(page)["bodyweights"]) == 2, "不合法的體重不存")
+    # 自體重動作：總負重
+    go_tab(page, "ex")
+    page.click("[data-act=ex-page][data-id=b-pullup]")
+    ok(page.locator("[data-act=ex-metric][data-v=load]").count() == 1, "有體重時自體重動作有總負重")
+    page.click("[data-act=ex-metric][data-v=load]")
+    ok(page.locator("svg.chart").count() == 1, "總負重的圖")
+    check(page, "自體重動作（總負重）")
+    # 月曆：點只有一次訓練的日子直接打開
+    go_tab(page, "history")
+    page.click("[data-act=h-view][data-v=cal]")
+    ok(page.locator(".cday.on").count() >= 1, "月曆標出訓練日")
+    page.click("[data-act=cal-nav][data-dir='-1']")
+    page.click("[data-act=cal-today]")
+    page.locator(".cday.on >> nth=0").click()
+    ok(page.locator(".whead").count() == 1, "點月曆的日子打開訓練")
+    ok(not errs, "v03 console：" + "; ".join(errs[:3]))
+    ok(not reqs, "v03 外部請求：" + ", ".join(reqs[:3]))
+    ctx.close()
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--full", action="store_true")
@@ -475,6 +583,7 @@ def main():
             flow(b, url, base, tmp, a.shots)
             flow_storage_fail(b, url, base)
             flow_v02(b, url, base, a.shots)
+            flow_v03(b, url, base, a.shots)
         except Exception as e:
             fails.append(f"例外：{type(e).__name__}: {str(e)[:1500]}")
         finally:
