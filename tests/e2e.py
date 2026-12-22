@@ -560,6 +560,80 @@ def flow_v03(browser, url, base, shots):
     ctx.close()
 
 
+def flow_v04(browser, url, base, shots):
+    """v0.4：釘選常用、調整動作順序（↑↓ 與拖曳）、恢復預設。"""
+    ctx = browser.new_context(viewport={"width": 390, "height": 860})
+    page = ctx.new_page()
+    errs, reqs = [], []
+    watch(page, errs, reqs, base)
+    page.goto(url)
+    page.evaluate(f"d => localStorage.setItem('{KEY}', JSON.stringify(d))", seed(8))
+    page.reload()
+    ex_of = lambda i: next(x for x in data_of(page)["exercises"] if x["id"] == i)
+    # 釘選
+    go_tab(page, "ex")
+    page.click("[data-act=ex-pin][data-id=b-dip]")
+    ok(ex_of("b-dip").get("pin") is True, "釘選存檔")
+    ok(page.get_attribute("[data-act=ex-pin][data-id=b-dip]", "aria-pressed") == "true", "釘選按鈕狀態")
+    page.click("[data-act=ex-page][data-id=b-squat]")
+    page.click("[data-act=xp-pin]")
+    ok(ex_of("b-squat").get("pin") is True, "動作頁也能釘選")
+    page.click("[data-act=xp-back]")
+    go_tab(page, "train")
+    page.click("[data-act=pick]")
+    first = page.locator(".sec-title >> nth=0").inner_text()
+    ok(first.startswith("常用"), f"加入動作最上面是常用：{first}")
+    names = page.locator(".list >> nth=0").inner_text()
+    ok("雙槓撐體" in names and "槓鈴深蹲" in names, "常用裡有釘選的動作")
+    page.click("[data-act=pick-close]")
+    # 調整順序：↑↓
+    go_tab(page, "ex")
+    page.click("[data-act=ro-start]")
+    chest = lambda: page.eval_on_selector_all(".rolist[data-part=chest] .rorow", "els => els.map(e => e.dataset.id)")
+    before = chest()
+    page.click(".rolist[data-part=chest] [data-act=ro-move][data-i='0'][data-dir='1']")
+    ok(chest()[:2] == [before[1], before[0]], "↓ 往下移一格")
+    check(page, "調整順序")
+    if shots:
+        page.screenshot(path=os.path.join(shots, "reorder.png"), full_page=False)
+    # 拖曳：把第 4 個拖到最上面
+    cur = chest()
+    h = page.locator(".rolist[data-part=chest] .rorow >> nth=3").locator(".handle").bounding_box()
+    top = page.locator(".rolist[data-part=chest] .rorow >> nth=0").bounding_box()
+    page.mouse.move(h["x"] + h["width"] / 2, h["y"] + h["height"] / 2)
+    page.mouse.down()
+    page.mouse.move(h["x"] + h["width"] / 2, top["y"] + 4, steps=12)
+    page.mouse.up()
+    after = chest()
+    ok(after[0] == cur[3] and sorted(after) == sorted(cur), f"拖曳到最上面：{after[:4]}")
+    page.click("[data-act=ro-done]")
+    d = {x["id"]: x.get("ord") for x in data_of(page)["exercises"] if x["part"] == "chest" and not x.get("hidden")}
+    ok(all(d[i] == n for n, i in enumerate(after)), "完成後寫入順序")
+    first_chest = page.locator("[data-act=ex-page] >> nth=0").get_attribute("data-id")
+    ok(first_chest == after[0], f"動作分頁照新順序：{first_chest}")
+    go_tab(page, "train")
+    page.click("[data-act=pick]")
+    page.click("[data-act=pick-part][data-v=chest]")
+    ok(page.locator("[data-act=pick-ex] >> nth=0").get_attribute("data-id") == after[0], "加入動作也照新順序")
+    page.click("[data-act=pick-close]")
+    # 取消不存
+    go_tab(page, "ex")
+    page.click("[data-act=ro-start]")
+    page.click(".rolist[data-part=chest] [data-act=ro-move][data-i='0'][data-dir='1']")
+    page.click("[data-act=ro-cancel]")
+    ok(page.locator("[data-act=ex-page] >> nth=0").get_attribute("data-id") == after[0], "取消不改順序")
+    # 恢復預設 → 復原
+    page.click("[data-act=ro-start]")
+    page.click("[data-act=ro-reset]")
+    ok(page.locator("[data-act=ex-page] >> nth=0").get_attribute("data-id") == "b-bench", "恢復預設順序")
+    page.click("#toast [data-act=undo]")
+    ok(page.locator("[data-act=ex-page] >> nth=0").get_attribute("data-id") == after[0], "復原自訂順序")
+    check(page, "動作分頁（釘選、順序）")
+    ok(not errs, "v04 console：" + "; ".join(errs[:3]))
+    ok(not reqs, "v04 外部請求：" + ", ".join(reqs[:3]))
+    ctx.close()
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--full", action="store_true")
@@ -584,6 +658,7 @@ def main():
             flow_storage_fail(b, url, base)
             flow_v02(b, url, base, a.shots)
             flow_v03(b, url, base, a.shots)
+            flow_v04(b, url, base, a.shots)
         except Exception as e:
             fails.append(f"例外：{type(e).__name__}: {str(e)[:1500]}")
         finally:

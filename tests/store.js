@@ -171,7 +171,7 @@ const T2 = suite("store-v02");
   const { run, ctx } = load();
   // schema 1 → 2
   run("S = migrate(" + JSON.stringify(sample()) + ").data");
-  T2.eq(run("S.schema"), 3, "升級後 schema 3");
+  T2.eq(run("S.schema"), run("SCHEMA"), "升級後是最新 schema");
   T2.eq(run("S.templates"), [], "舊資料沒有範本");
   T2.eq(run("[S.settings.restOn, S.settings.restSec, S.settings.restLoud]"), [true, 90, false], "休息計時預設值");
   T2.eq(run("S.exercises.find(x => x.id === 'b-bench').rest"), null, "動作休息秒數預設空白");
@@ -300,3 +300,36 @@ const T3 = suite("store-v03");
   T3.eq([run("shiftMonth('2026-01', -1)"), run("addDays('2026-12-31', 1)")], ["2025-12", "2027-01-01"], "跨年的月份與日期");
 }
 T3.done();
+
+
+// ===== v0.4 =====
+const T4 = suite("store-v04");
+{
+  const { run, ctx } = load();
+  run("S = migrate(" + JSON.stringify(sample()) + ").data");
+  T4.eq(run("S.exercises.find(x => x.id === 'b-bench').pin") + "|" + run("S.exercises.find(x => x.id === 'b-bench').ord"), "false|null", "升級後沒有釘選、沒有自訂順序");
+  const chest = () => run("exGroups(S.exercises).find(g => g[2] === 'chest')[1].map(x => x.id)");
+  const def = chest();
+  T4.eq(def.slice(0, 3), ["b-bench", "b-incline-bench", "b-db-bench"], "預設照內建順序");
+  T4.eq(def[def.length - 1], "c-1", "自訂動作排在部位的最後");
+  run("S = applyOrder(S, { chest: ['c-1', 'b-dip', 'b-bench'] }, 123)");
+  T4.eq(run("S.exercises.filter(x => x.ord != null).map(x => [x.id, x.ord]).sort()"), [["b-bench", 2], ["b-dip", 1], ["c-1", 0]], "applyOrder 寫入 ord");
+  T4.eq(chest().slice(0, 3), ["c-1", "b-dip", "b-bench"], "調整過的排前面，順序照 ord");
+  T4.eq(run("S.exercises.find(x => x.id === 'b-pushup').updated"), 0, "沒動到的動作不更新 updated");
+  T4.eq(run("S.exercises.find(x => x.id === 'b-dip').updated"), 123, "有動到的動作更新 updated");
+  run("var before = S; S = applyOrder(S, { chest: ['c-1', 'b-dip', 'b-bench'] }, 999)");
+  T4.ok(run("S.exercises.find(x => x.id === 'b-dip').updated") === 123, "順序沒變就不更新");
+  run("S = resetOrder(S, 456)");
+  T4.eq(chest(), def, "恢復預設順序");
+  run("S = togglePin(S, 'b-dip', 789)");
+  T4.eq([run("S.exercises.find(x => x.id === 'b-dip').pin"), run("S.exercises.find(x => x.id === 'b-dip').updated")], [true, 789], "釘選");
+  run("S = togglePin(S, 'b-dip', 790)");
+  T4.eq(run("S.exercises.find(x => x.id === 'b-dip').pin"), false, "取消釘選");
+  // 匯出匯入保留順序與釘選；合併時較新的覆蓋
+  run("S = togglePin(applyOrder(S, { chest: ['b-dip', 'b-bench'] }, 1000), 'b-bench', 1001)");
+  ctx.TEXT = run("JSON.stringify(store.exportAll(S))");
+  const back = run("mergeData(freshData(), store.importAll(TEXT), 'replace').data.exercises.filter(x => x.pin || x.ord != null).map(x => [x.id, x.pin, x.ord]).sort()");
+  T4.eq(back, [["b-bench", true, 1], ["b-dip", false, 0]], "匯出→匯入保留順序與釘選");
+  T4.eq(run("normalizeExercise({ name: 'x', ord: -3, pin: 'yes' })").ord, null, "不合法的 ord 當作沒有");
+}
+T4.done();

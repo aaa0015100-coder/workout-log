@@ -495,6 +495,19 @@ body.has-rest .wrap{padding-bottom:calc(240px + env(safe-area-inset-bottom,0px))
 .bwrow{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:12px;align-items:center;padding:8px 0;font-size:.9rem}
 .bwrow .rd{color:var(--muted)}
 .bwrow .iconbtn{min-width:32px;height:32px}
+/* v0.4：動作順序與釘選 */
+.exitem{display:flex;align-items:center;gap:6px}
+.exitem .exrow{flex:1;min-width:0}
+.pinbtn{flex:0 0 auto;border:0;background:none;width:40px;height:40px;border-radius:10px;font-size:1.15rem;color:var(--muted);cursor:pointer}
+.pinbtn[aria-pressed="true"]{color:var(--accent)}
+.pinmark{color:var(--accent);margin-right:4px;font-size:.9em}
+.exbar{min-height:28px}
+.exbar .linkbtn{text-decoration:none;font-weight:600;font-size:.86rem}
+.rorow{display:grid;grid-template-columns:minmax(0,1fr) auto auto 40px;gap:6px;align-items:center;padding:8px 0;background:var(--surface)}
+.rorow .nm{font-weight:600;overflow-wrap:anywhere}
+.rorow .iconbtn{min-width:34px;height:34px}
+.handle{display:grid;place-items:center;height:40px;font-size:1.3rem;color:var(--muted);cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none}
+.rorow.dragging{opacity:.85;box-shadow:0 4px 14px rgba(0,0,0,.18);border-radius:10px;position:relative;z-index:2}
 @media (min-width:920px){body.has-rest .toast{bottom:calc(104px + env(safe-area-inset-bottom,0px))}}
 @media (max-width:919px){.restbar{bottom:calc(72px + env(safe-area-inset-bottom,0px))}body.in-form .restbar{bottom:calc(12px + env(safe-area-inset-bottom,0px))}}
 @media (max-width:360px){.restbar .rb button{min-width:42px;padding:0 7px}.restbar .rt{font-size:1.6rem}}
@@ -511,9 +524,9 @@ body.has-rest .wrap{padding-bottom:calc(240px + env(safe-area-inset-bottom,0px))
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 <div class="restbar" id="restbar" role="timer" aria-label="休息計時" hidden></div>
 <script>
-const APP_VERSION = "0.3";
+const APP_VERSION = "0.4";
 const UPDATED = "2026-12-22";
-const SCHEMA = 3;
+const SCHEMA = 4;
 
 /* ===== 選項 ===== */
 const PARTS = [["chest","胸"],["back","背"],["shoulder","肩"],["legs","腿"],["glutes","臀"],["arms","手臂"],["core","核心"],["cardio","有氧"],["other","其他"]];
@@ -589,6 +602,7 @@ const BUILTIN = [
 ];
 
 const CHANGELOG = [
+  ["0.4", "2026-12-22", "動作清單可以自己調整順序（每個部位內拖曳或用 ↑↓）；可以釘選常用動作，固定在「加入動作」最上面。"],
   ["0.3", "2026-12-22", "次數也有 −／＋；目標次數與進步建議（雙重進步法）；統計分頁：各部位每週組數、每月報告、體重紀錄；自體重動作可看總負重；歷史可切換月曆。"],
   ["0.2", "2026-12-22", "版面改版；動作頁加趨勢圖（最大重量、估算 1RM、訓練量）與個人紀錄，記錄時標示 PR；休息計時；範本與「再做一次」。"],
   ["0.1", "2026-12-04", "第一版：記錄訓練（每組重量、次數，自動帶入上次紀錄、＋ 一組、完成勾選）、內建 50 個動作與自訂動作、歷史紀錄、kg／lb、匯出匯入備份、深淺色。"]
@@ -641,7 +655,7 @@ function fmtMin(sec){ const m = sec / 60; return fmtNum(m, 1); }
 function fmtSec(sec){ if(sec < 60) return sec + " 秒"; const m = Math.floor(sec / 60), s = sec % 60; return s ? `${m} 分 ${s} 秒` : `${m} 分`; }
 
 /* ===== 資料正規化 ===== */
-function builtinEx(b){ return { id: "b-" + b[0], name: b[1], en: b[2], part: b[3], type: b[4], builtin: true, hidden: false, rest: null, inc: null, created: 0, updated: 0 }; }
+function builtinEx(b){ return { id: "b-" + b[0], name: b[1], en: b[2], part: b[3], type: b[4], builtin: true, hidden: false, pin: false, ord: null, rest: null, inc: null, created: 0, updated: 0 }; }
 function normalizeExercise(raw){
   const now = Date.now();
   return {
@@ -652,6 +666,8 @@ function normalizeExercise(raw){
     type: pick(raw.type, TYPES) || "wr",
     builtin: raw.builtin === true,
     hidden: raw.hidden === true,
+    pin: raw.pin === true,
+    ord: numOr(raw.ord, 0, 9999, true),
     rest: REST_OPTS.includes(raw.rest) ? raw.rest : null,
     inc: numOr(raw.inc, 0.1, 50),
     created: ts(raw.created) ?? now,
@@ -751,6 +767,7 @@ function migrate(d){
   const exIds = new Set(exercises.map(x => x.id));
   const workouts = cleanEntries(dedupeById((Array.isArray(d.workouts) ? d.workouts : []).filter(isObj).map(normalizeWorkout)), exIds);
   // schema 1 → 2：新增範本（templates）、每個動作的休息秒數（exercise.rest）與休息計時設定
+  // schema 3 → 4：exercise.pin（釘選常用）、exercise.ord（自訂順序），沒有就是預設值
   // schema 2 → 3：新增目標次數（entry.target、範本的 lo/hi）、加重幅度（exercise.inc）、體重紀錄（bodyweights）
   const templates = cleanTemplates(dedupeById((Array.isArray(d.templates) ? d.templates : []).filter(isObj).map(normalizeTemplate)), exIds);
   const bodyweights = dedupeBW((Array.isArray(d.bodyweights) ? d.bodyweights : []).filter(isObj).map(normalizeBW));
@@ -1180,7 +1197,7 @@ const UI = {
   pickQ: "", pickPart: "", pickFor: "", hQ: "", hPart: "", hLimit: 40, hView: "list", calYm: "", calDay: "", exQ: "", exPart: "", showHidden: false,
   exDraft: null, exErr: "", exFrom: "", snap: "",
   exId: null, exBack: null, exMetric: "", exRange: "6m", ptSel: null, recLimit: 30, chartW: 340,
-  tplDraft: null, tplErr: "", tplBack: null, tplSnap: "",
+  tplDraft: null, tplErr: "", tplBack: null, tplSnap: "", roDraft: null, roSnap: "",
   wkOff: 0, moYm: "", bwRange: "6m", bwSel: null, bwLimit: 10,
   rest: null,
   newDate: "", theme: "auto", imp: null, impConfirm: false, busy: false,
@@ -1407,9 +1424,17 @@ function renderWorkout(w){
 </div>`;
 }
 
+// 動作的排列順序：調整過的（有 ord）排前面、照 ord；其餘照預設：內建動作照內建順序，自訂動作排在最後
+const BUILTIN_IDX = new Map(BUILTIN.map((b, i) => [`b-${b[0]}`, i]));
+function exRank(x, pos){ return x.ord != null ? x.ord : 10000 + (BUILTIN_IDX.has(x.id) ? BUILTIN_IDX.get(x.id) : 1000 + (pos.get(x.id) || 0)); }
+function sortEx(list){
+  const pos = new Map(S.exercises.map((x, i) => [x.id, i]));
+  const pi = new Map(PARTS.map(([k], i) => [k, i]));
+  return list.slice().sort((a, b) => (pi.get(a.part) - pi.get(b.part)) || (exRank(a, pos) - exRank(b, pos)));
+}
 function exGroups(list){
-  const out = [];
-  PARTS.forEach(([k, l]) => { const xs = list.filter(x => x.part === k); if(xs.length) out.push([l, xs]); });
+  const sorted = sortEx(list), out = [];
+  PARTS.forEach(([k, l]) => { const xs = sorted.filter(x => x.part === k); if(xs.length) out.push([l, xs, k]); });
   return out;
 }
 function pickedSet(){
@@ -1420,10 +1445,12 @@ function pickedSet(){
 function renderPickList(){
   const inW = pickedSet(); if(!inW) return "";
   const all = S.exercises.filter(x => !x.hidden && (!UI.pickPart || x.part === UI.pickPart) && matchEx(x, UI.pickQ));
-  const row = x => { const u = usage(x.id); return `<button class="exrow" type="button" data-act="pick-ex" data-id="${esc(x.id)}"><span class="l"><span class="nm">${esc(x.name)}</span>${x.en ? `<span class="sub2">${esc(x.en)}</span>` : ""}</span><span class="r">${inW.has(x.id) ? "已加入" : u ? shortDate(u.last) : ""}</span></button>`; };
+  const row = x => { const u = usage(x.id); return `<button class="exrow" type="button" data-act="pick-ex" data-id="${esc(x.id)}"><span class="l"><span class="nm">${x.pin ? `<span class="pinmark" aria-label="常用">★</span>` : ""}${esc(x.name)}</span>${x.en ? `<span class="sub2">${esc(x.en)}</span>` : ""}</span><span class="r">${inW.has(x.id) ? "已加入" : u ? shortDate(u.last) : ""}</span></button>`; };
   let html = "";
   if(!UI.pickQ.trim() && !UI.pickPart){
-    const recent = all.filter(x => usage(x.id)).sort((a, b) => usage(a.id).last < usage(b.id).last ? 1 : -1).slice(0, 8);
+    const pinned = sortEx(all.filter(x => x.pin));
+    if(pinned.length) html += `<div class="sec-title"><span>常用</span></div><div class="list">${pinned.map(row).join("")}</div>`;
+    const recent = all.filter(x => !x.pin && usage(x.id)).sort((a, b) => usage(a.id).last < usage(b.id).last ? 1 : -1).slice(0, 8);
     if(recent.length) html += `<div class="sec-title"><span>最近做過</span></div><div class="list">${recent.map(row).join("")}</div>`;
   }
   html += exGroups(all).map(([l, xs]) => `<div class="sec-title"><span>${esc(l)}</span></div><div class="list">${xs.map(row).join("")}</div>`).join("");
@@ -1496,18 +1523,29 @@ function renderExList(){
   if(!list.length) return `<div class="empty"><p>找不到動作。</p><button class="btn" type="button" data-act="new-ex">＋ 新增自訂動作</button></div>`;
   return exGroups(list).map(([l, xs]) => `<div class="sec-title"><span>${esc(l)}</span><span class="r">${xs.length}</span></div><div class="list">${xs.map(x => {
     const u = usage(x.id);
-    return `<button class="exrow${x.hidden ? " hid" : ""}" type="button" data-act="ex-page" data-id="${esc(x.id)}"><span class="l"><span class="nm">${esc(x.name)}${x.hidden ? `<span class="tag">已隱藏</span>` : ""}${!x.builtin ? `<span class="tag">自訂</span>` : ""}</span><span class="sub2">${esc(x.en || label(TYPES, x.type))}</span></span><span class="r">${u ? `${u.count} 次<br>${shortDate(u.last)}` : ""}</span></button>`;
+    return `<div class="exitem"><button class="exrow${x.hidden ? " hid" : ""}" type="button" data-act="ex-page" data-id="${esc(x.id)}"><span class="l"><span class="nm">${esc(x.name)}${x.hidden ? `<span class="tag">已隱藏</span>` : ""}${!x.builtin ? `<span class="tag">自訂</span>` : ""}</span><span class="sub2">${esc(x.en || label(TYPES, x.type))}</span></span><span class="r">${u ? `${u.count} 次<br>${shortDate(u.last)}` : ""}</span></button><button class="pinbtn" type="button" data-act="ex-pin" data-id="${esc(x.id)}" aria-pressed="${x.pin}" aria-label="${x.pin ? "取消釘選" : "釘選為常用"}">${x.pin ? "★" : "☆"}</button></div>`;
   }).join("")}</div>`).join("");
 }
 function renderExercises(){
-  const hidN = S.exercises.filter(x => x.hidden).length;
+  const hidN = S.exercises.filter(x => x.hidden).length, pinN = S.exercises.filter(x => x.pin).length;
   return renderNotices() + `<div class="stack">
   <input class="search" type="search" id="ex-q" data-q="exQ" placeholder="搜尋動作" value="${esc(UI.exQ)}" autocomplete="off">
   <div class="chips scrollchips">${chip("ex-part", "", "全部", !UI.exPart)}${PARTS.map(([k, l]) => chip("ex-part", k, l, UI.exPart === k)).join("")}</div>
-  ${hidN ? `<label class="chk"><input type="checkbox" data-set="showHidden"${UI.showHidden ? " checked" : ""}><span>顯示已隱藏的動作（${hidN}）</span></label>` : ""}
+  <div class="toolbar exbar">${hidN ? `<label class="chk"><input type="checkbox" data-set="showHidden"${UI.showHidden ? " checked" : ""}><span>顯示已隱藏（${hidN}）</span></label>` : ""}<button class="linkbtn" type="button" data-act="ro-start" style="margin-left:auto">調整順序</button></div>
+  ${pinN ? "" : `<p class="hint" style="margin:-4px 2px 0">按右邊的 ☆ 把常用動作釘選起來，「加入動作」時會排在最上面。</p>`}
   <div id="exlist">${renderExList()}</div>
 </div>
 <button class="btn solid jump" type="button" data-act="new-ex">＋ 新增動作</button>`;
+}
+function renderReorder(){
+  const map = exMap();
+  const parts = PARTS.filter(([k]) => (UI.roDraft[k] || []).length);
+  return `<div class="form">
+  <div class="toolbar"><h2>調整動作順序</h2></div>
+  <p class="hint" style="margin:0 2px">按住右邊的 ≡ 上下拖曳，或用 ↑↓。順序只能在同一個部位裡調整；已隱藏的動作不會列出。</p>
+  ${parts.map(([k, l]) => { const ids = UI.roDraft[k]; return `<div class="sec-title"><span>${esc(l)}</span></div><div class="list rolist" data-part="${k}">${ids.map((id, i) => { const x = map.get(id); return x ? `<div class="rorow" data-id="${esc(id)}"><span class="nm">${x.pin ? `<span class="pinmark">★</span>` : ""}${esc(x.name)}</span><button class="iconbtn" type="button" data-act="ro-move" data-part="${k}" data-i="${i}" data-dir="-1" aria-label="上移"${i === 0 ? " disabled" : ""}>↑</button><button class="iconbtn" type="button" data-act="ro-move" data-part="${k}" data-i="${i}" data-dir="1" aria-label="下移"${i === ids.length - 1 ? " disabled" : ""}>↓</button><span class="handle" aria-hidden="true">≡</span></div>` : ""; }).join("")}</div>`; }).join("")}
+  <div class="formbar"><button class="linkbtn" type="button" data-act="ro-reset">恢復預設順序</button><div class="r"><button class="btn" type="button" data-act="ro-cancel">取消</button><button class="btn solid" type="button" data-act="ro-done">完成</button></div></div>
+</div>`;
 }
 function renderExForm(){
   const d = UI.exDraft, used = d.id ? usage(d.id) : null;
@@ -1609,7 +1647,7 @@ function prTiles(ex, all, u){
 }
 function renderExPage(){
   const m = exModel(), u = S.settings.unit, { ex, all, metrics, k, rg, pts, sel } = m;
-  const head = `<div class="toolbar"><button class="btn" type="button" data-act="xp-back">返回</button><button class="btn" type="button" data-act="xp-edit" style="margin-left:auto">編輯</button></div>
+  const head = `<div class="toolbar"><button class="btn" type="button" data-act="xp-back">返回</button><button class="pinbtn" type="button" data-act="xp-pin" aria-pressed="${ex.pin}" aria-label="${ex.pin ? "取消釘選" : "釘選為常用"}" style="margin-left:auto">${ex.pin ? "★" : "☆"}</button><button class="btn" type="button" data-act="xp-edit">編輯</button></div>
   <div class="xhead"><div class="xname">${esc(ex.name)}</div><div class="xsub">${esc([ex.en, label(PARTS, ex.part), label(TYPES, ex.type)].filter(Boolean).join("　"))}${ex.hidden ? `<span class="tag">已隱藏</span>` : ""}</div></div>`;
   if(!all.length) return `<div class="stack">${head}<div class="card empty"><p><b>還沒有紀錄</b></p><p>訓練時加入這個動作，這裡就會畫出變化。</p></div></div>`;
   const segs = metrics.length > 1 ? `<div class="segc" role="group" aria-label="指標">${metrics.map(([mk, ml]) => `<button type="button" data-act="ex-metric" data-v="${mk}" aria-pressed="${mk === k}">${ml}</button>`).join("")}</div>` : "";
@@ -1708,6 +1746,7 @@ function renderSettings(){
 function renderMain(){
   if(UI.view === "exform" && UI.exDraft) return renderExForm();
   if(UI.view === "tpl" && UI.tplDraft) return renderTpl();
+  if(UI.view === "reorder" && UI.roDraft) return renderReorder();
   if(UI.view === "pick" && (UI.pickFor === "tpl" ? UI.tplDraft : curWorkout())) return renderPick();
   if(UI.view === "expage" && UI.exId && exMap().get(UI.exId)) return renderExPage();
   if(UI.tab === "settings") return renderSettings();
@@ -1754,7 +1793,7 @@ let toastTimer = null, tick = null;
 function $(s){ return document.querySelector(s); }
 function render(){
   $("#ver").textContent = `v${APP_VERSION}・更新 ${UPDATED}`;
-  const inForm = ["exform", "pick", "tpl"].includes(UI.view) || (UI.view === "expage" && UI.exFrom === "workout");
+  const inForm = ["exform", "pick", "tpl", "reorder"].includes(UI.view) || (UI.view === "expage" && UI.exFrom === "workout");
   document.body.classList.toggle("in-form", inForm);
   $("#tabs").innerHTML = renderTabs();
   $("#main").innerHTML = renderMain();
@@ -1803,15 +1842,16 @@ function applyTheme(v){
 }
 function setTab(t){
   if(!confirmLeave()) return;
-  UI.tab = t; UI.view = "main"; UI.wid = null; UI.exDraft = null; UI.exId = null; UI.tplDraft = null; UI.pickFor = "";
+  UI.tab = t; UI.view = "main"; UI.wid = null; UI.exDraft = null; UI.exId = null; UI.tplDraft = null; UI.roDraft = null; UI.pickFor = "";
   UI.openSet = null; UI.openEntry = null; UI.imp = null; UI.impConfirm = false;
   render(); window.scrollTo(0, 0);
 }
 function exSig(){ const d = UI.exDraft; return d ? JSON.stringify([d.name, d.en, d.part, d.type, d.hidden, d.rest, d.inc]) : ""; }
 function tplSig(){ const d = UI.tplDraft; return d ? JSON.stringify([d.name, d.items]) : ""; }
 function tplSig(){ const d = UI.tplDraft; return d ? JSON.stringify([d.name, d.items]) : ""; }
+function roSig(){ return UI.roDraft ? JSON.stringify(UI.roDraft) : ""; }
 function confirmLeave(){
-  const dirty = (UI.view === "exform" && exSig() !== UI.snap) || (UI.tplDraft && ["tpl", "pick", "exform"].includes(UI.view) && tplSig() !== UI.tplSnap);
+  const dirty = (UI.view === "exform" && exSig() !== UI.snap) || (UI.tplDraft && ["tpl", "pick", "exform"].includes(UI.view) && tplSig() !== UI.tplSnap) || (UI.view === "reorder" && roSig() !== UI.roSnap);
   if(!dirty) return true;
   try{ return window.confirm("還沒儲存，確定要離開嗎？"); }catch(e){ return true; }
 }
@@ -1837,7 +1877,7 @@ function saveEx(){
   let exs, id = d.id;
   if(id){
     const used = usage(id);
-    exs = S.exercises.map(x => x.id === id ? { ...x, name, en: str(d.en, 80), part: d.part, type: used ? x.type : d.type, hidden: !!d.hidden, rest, inc, updated: now } : x);
+    exs = S.exercises.map(x => x.id === id ? { ...x, name, en: str(d.en, 80), part: d.part, ord: d.part === x.part ? x.ord : null, type: used ? x.type : d.type, hidden: !!d.hidden, rest, inc, updated: now } : x);
   } else {
     const x = normalizeExercise({ name, en: d.en, part: d.part, type: d.type, rest, inc, created: now, updated: now });
     id = x.id; exs = S.exercises.concat([x]);
@@ -2095,6 +2135,48 @@ function saveBW(){
   if(!persist(upsertBW(S, date, kg))) return;
   UI.bwSel = null; rerender(); toast(`${had ? "已更新" : "已記錄"} ${shortDate(date)} 的體重 ${fmtW(kg, u)} ${u}`);
 }
+/* ===== 動作順序與釘選 ===== */
+function startReorder(){
+  const d = {};
+  exGroups(S.exercises.filter(x => !x.hidden)).forEach(([, xs, k]) => { d[k] = xs.map(x => x.id); });
+  UI.roDraft = d; UI.roSnap = roSig(); UI.view = "reorder"; UI.listY = window.scrollY;
+  render(); window.scrollTo(0, 0);
+}
+// 排好的順序寫回 ord（同一部位內 0、1、2…）；有變動的動作才更新 updated
+function applyOrder(data, draft, now){
+  const ord = new Map();
+  Object.values(draft).forEach(ids => ids.forEach((id, i) => ord.set(id, i)));
+  return { ...data, exercises: data.exercises.map(x => ord.has(x.id) && x.ord !== ord.get(x.id) ? { ...x, ord: ord.get(x.id), updated: now } : x) };
+}
+function resetOrder(data, now){ return { ...data, exercises: data.exercises.map(x => x.ord != null ? { ...x, ord: null, updated: now } : x) }; }
+function togglePin(data, id, now){ return { ...data, exercises: data.exercises.map(x => x.id === id ? { ...x, pin: !x.pin, updated: now } : x) }; }
+// 拖曳：按住 ≡ 在同一個部位的清單裡上下移動
+let drag = null;
+function onPointerDown(e){
+  const h = e.target.closest && e.target.closest(".handle");
+  if(!h || UI.view !== "reorder") return;
+  const row = h.closest(".rorow"), list = row && row.parentElement;
+  if(!row || !list) return;
+  e.preventDefault();
+  drag = { row, list, id: e.pointerId };
+  row.classList.add("dragging");
+  try{ h.setPointerCapture(e.pointerId); }catch(_){}
+}
+function onPointerMove(e){
+  if(!drag || e.pointerId !== drag.id) return;
+  e.preventDefault();
+  const rows = [...drag.list.querySelectorAll(".rorow")].filter(r => r !== drag.row);
+  const next = rows.find(r => { const b = r.getBoundingClientRect(); return e.clientY < b.top + b.height / 2; });
+  if(next){ if(drag.row.nextElementSibling !== next) drag.list.insertBefore(drag.row, next); }
+  else if(drag.list.lastElementChild !== drag.row) drag.list.appendChild(drag.row);
+}
+function onPointerUp(e){
+  if(!drag || e.pointerId !== drag.id) return;
+  const part = drag.list.dataset.part, ids = [...drag.list.querySelectorAll(".rorow")].map(r => r.dataset.id);
+  drag.row.classList.remove("dragging");
+  drag = null;
+  if(UI.roDraft && part && UI.roDraft[part] && JSON.stringify(UI.roDraft[part]) !== JSON.stringify(ids)){ UI.roDraft[part] = ids; rerender(); }
+}
 function onWorkoutBW(t){
   const w = curWorkout(); if(!w) return;
   const u = S.settings.unit, raw = t.value.trim(), date = t.dataset.bwd;
@@ -2310,6 +2392,33 @@ function onClick(e){
     case "bw-range": UI.bwRange = b.dataset.v; UI.bwSel = null; rerender(); return;
     case "bw-pt": { UI.bwSel = Number(b.dataset.i); const cb = document.querySelector('[data-chart="bw"]'); if(cb) cb.innerHTML = renderBWChart(); return; }
     case "bw-more": UI.bwLimit += 30; rerender(); return;
+    case "ex-pin": case "xp-pin": {
+      const x = exMap().get(a === "xp-pin" ? UI.exId : id); if(!x) return;
+      if(persist(togglePin(S, x.id, Date.now()))){ rerender(); toast(x.pin ? `已取消釘選「${x.name}」` : `已釘選「${x.name}」，加入動作時會排在最上面`); }
+      return;
+    }
+    case "ro-start": startReorder(); return;
+    case "ro-move": {
+      const k = b.dataset.part, ids = UI.roDraft && UI.roDraft[k]; if(!ids) return;
+      const i = Number(b.dataset.i), j = i + Number(b.dataset.dir);
+      if(j < 0 || j >= ids.length) return;
+      const t = ids[i]; ids[i] = ids[j]; ids[j] = t;
+      rerender(); return;
+    }
+    case "ro-cancel": if(!confirmLeave()) return; UI.roDraft = null; UI.view = "main"; render(); window.scrollTo(0, UI.listY || 0); return;
+    case "ro-done": {
+      const changed = roSig() !== UI.roSnap;
+      if(changed && !persist(applyOrder(S, UI.roDraft, Date.now()))) return;
+      UI.roDraft = null; UI.view = "main"; render(); window.scrollTo(0, UI.listY || 0);
+      if(changed) toast("已更新動作順序");
+      return;
+    }
+    case "ro-reset": {
+      if(!S.exercises.some(x => x.ord != null)){ toast("目前就是預設順序"); return; }
+      UI.roDraft = null; UI.view = "main";
+      persistUndoable(resetOrder(S, Date.now()), "已恢復預設順序");
+      return;
+    }
     case "ex-part": UI.exPart = UI.exPart === b.dataset.v ? "" : b.dataset.v; render(); return;
     case "export": exportBackup(false); return;
     case "export-dl": exportBackup(true); return;
@@ -2424,6 +2533,10 @@ function init(){
   document.addEventListener("input", onInput);
   document.addEventListener("change", onChange);
   document.addEventListener("keydown", onKey);
+  document.addEventListener("pointerdown", onPointerDown);
+  document.addEventListener("pointermove", onPointerMove, { passive: false });
+  document.addEventListener("pointerup", onPointerUp);
+  document.addEventListener("pointercancel", onPointerUp);
   document.addEventListener("visibilitychange", () => { if(!document.hidden) tickRest(); });
   let rz = null;
   window.addEventListener("resize", () => { clearTimeout(rz); rz = setTimeout(fitChart, 150); });
